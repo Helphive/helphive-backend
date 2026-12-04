@@ -1,4 +1,5 @@
 import mongoose, { Schema, Types } from "mongoose";
+import { HISTORY_RECORD_TTL_SECONDS } from "./retention";
 
 // Business event stream: what happened in the marketplace, for analytics and fraud detection. Written only through
 // lib/events.ts (live) and scripts/backfill-events.ts (history). The catalogue of types and properties is
@@ -68,6 +69,8 @@ const eventSchema = new Schema<EventDoc>(
 
 eventSchema.index({ type: 1, at: -1 });
 eventSchema.index({ at: -1 });
+// Events expire two years after `at` (dal/models/retention.ts).
+eventSchema.index({ at: 1 }, { expireAfterSeconds: HISTORY_RECORD_TTL_SECONDS });
 for (const field of ["userId", "providerId", "bookingId", "paymentId", "payoutId", "applicationId", "earningId"]) {
 	eventSchema.index({ [field]: 1, at: -1 }, { partialFilterExpression: { [field]: { $exists: true } } });
 }

@@ -216,7 +216,7 @@ The API only serves genuine app and website builds on its public routes:
     - Observability metrics, error occurrences and groups, dependency checks and alerts expire after 14 to 90 days
       (`OBS_*_RETENTION_DAYS`).
     - Rate-limit counters and admin sessions expire on their own TTL.
-    - Business events (`events`) and the admin audit log (`auditlogs`) are kept on purpose and have no TTL.
+    - Business events (`events`) and the admin audit log (`auditlogs`) expire two years after their date.
 
 ## Third-party services
 

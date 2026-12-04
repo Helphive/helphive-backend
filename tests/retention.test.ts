@@ -1,10 +1,10 @@
 // Run with: npx ts-node tests/retention.test.ts
-// Operational records expire a year after their date (dal/models/retention.ts); business events and the admin
-// audit log have no TTL on purpose.
+// Operational records expire a year after their date, business events and the admin audit log after two years
+// (dal/models/retention.ts).
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { Model } from "mongoose";
-import { OPERATIONAL_RECORD_TTL_SECONDS } from "../dal/models/retention";
+import { HISTORY_RECORD_TTL_SECONDS, OPERATIONAL_RECORD_TTL_SECONDS } from "../dal/models/retention";
 import WebhookEventModel from "../dal/models/webhookEvent.model";
 import TaskRunModel from "../dal/models/taskRun.model";
 import { RiskChargeModel, RiskHitModel, RiskObservationModel } from "../dal/models/risk.model";
@@ -18,8 +18,9 @@ const ttlOf = (model: Model<any>) =>
 		.filter(([, options]) => options?.expireAfterSeconds !== undefined)
 		.map(([keys, options]) => ({ keys, seconds: options.expireAfterSeconds }));
 
-test("the cutoff is one year", () => {
+test("the cutoffs are one year and two years", () => {
 	assert.equal(OPERATIONAL_RECORD_TTL_SECONDS, 365 * 24 * 60 * 60);
+	assert.equal(HISTORY_RECORD_TTL_SECONDS, 2 * 365 * 24 * 60 * 60);
 });
 
 test("operational records expire a year after their date", () => {
@@ -40,7 +41,8 @@ test("operational records expire a year after their date", () => {
 	}
 });
 
-test("business events and the admin audit log are kept (no TTL)", () => {
-	assert.deepEqual(ttlOf(EventModel), []);
-	assert.deepEqual(ttlOf(AuditLogModel), []);
+test("business events and the admin audit log expire two years after their date", () => {
+	for (const model of [EventModel, AuditLogModel]) {
+		assert.deepEqual(ttlOf(model), [{ keys: { at: 1 }, seconds: HISTORY_RECORD_TTL_SECONDS }], model.modelName);
+	}
 });

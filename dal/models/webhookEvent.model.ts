@@ -1,4 +1,5 @@
 import mongoose, { Schema, Types } from "mongoose";
+import { OPERATIONAL_RECORD_TTL_SECONDS } from "./retention";
 
 // One document per webhook event received (Stripe, and CometChat messages for de-duplication), with what came of it. The payload is not stored: Stripe
 // keeps every event for 30 days, so a replay fetches it again by id (stripe.events.retrieve, with the connected
@@ -52,6 +53,8 @@ const webhookEventSchema = new Schema<WebhookEventDoc>(
 
 webhookEventSchema.index({ provider: 1, eventId: 1 }, { unique: true });
 webhookEventSchema.index({ receivedAt: -1 });
+// Expires a year after delivery (dal/models/retention.ts).
+webhookEventSchema.index({ receivedAt: 1 }, { expireAfterSeconds: OPERATIONAL_RECORD_TTL_SECONDS });
 webhookEventSchema.index({ type: 1, receivedAt: -1 });
 webhookEventSchema.index({ outcome: 1, receivedAt: -1 });
 // The events about one payment intent, refund or payout (payment and payout detail pages).

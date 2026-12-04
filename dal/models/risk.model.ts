@@ -1,6 +1,7 @@
 import mongoose, { Schema, Types } from "mongoose";
 import { RULE_ACTIONS, RULE_MODES, SEVERITIES } from "../../lib/risk/rules";
 import { LIST_KINDS, LIST_TYPES } from "../../lib/risk/lists";
+import { OPERATIONAL_RECORD_TTL_SECONDS } from "./retention";
 
 // Fraud and risk collections. Only admins read them (never part of a customer or provider response). Written by
 // lib/risk/* and controllers/admin/risk.controller.ts.
@@ -75,6 +76,8 @@ const riskHitSchema = new Schema(
 	{ collection: "riskhits", versionKey: false },
 );
 riskHitSchema.index({ at: -1 });
+// Hits, charges and observations expire a year after `at` (dal/models/retention.ts); the engine reads 30 days.
+riskHitSchema.index({ at: 1 }, { expireAfterSeconds: OPERATIONAL_RECORD_TTL_SECONDS });
 riskHitSchema.index({ ruleKey: 1, at: -1 });
 riskHitSchema.index({ userId: 1, at: -1 });
 export const RiskHitModel = mongoose.model("RiskHit", riskHitSchema);
@@ -222,6 +225,7 @@ const riskChargeSchema = new Schema(
 riskChargeSchema.index({ userId: 1, at: -1 });
 riskChargeSchema.index({ paymentId: 1 });
 riskChargeSchema.index({ at: -1 });
+riskChargeSchema.index({ at: 1 }, { expireAfterSeconds: OPERATIONAL_RECORD_TTL_SECONDS });
 export const RiskChargeModel = mongoose.model("RiskCharge", riskChargeSchema);
 
 /** riskobservations: the provider's last known position when a job started or completed. */
@@ -239,6 +243,7 @@ const riskObservationSchema = new Schema(
 );
 riskObservationSchema.index({ providerId: 1, at: -1 });
 riskObservationSchema.index({ at: -1 });
+riskObservationSchema.index({ at: 1 }, { expireAfterSeconds: OPERATIONAL_RECORD_TTL_SECONDS });
 export const RiskObservationModel = mongoose.model("RiskObservation", riskObservationSchema);
 
 export type ObjectIdLike = Types.ObjectId | string;

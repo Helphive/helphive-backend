@@ -1,4 +1,5 @@
 import mongoose, { Schema, Types } from "mongoose";
+import { OPERATIONAL_RECORD_TTL_SECONDS } from "./retention";
 
 // One document per Cloud Tasks call this server received (earning release, booking expiry), with its outcome. The
 // body is only a booking id, kept as `bookingId`, so a run can be replayed by posting the same body again.
@@ -49,6 +50,8 @@ const taskRunSchema = new Schema<TaskRunDoc>(
 );
 
 taskRunSchema.index({ receivedAt: -1 });
+// Expires a year after the run (dal/models/retention.ts).
+taskRunSchema.index({ receivedAt: 1 }, { expireAfterSeconds: OPERATIONAL_RECORD_TTL_SECONDS });
 taskRunSchema.index({ task: 1, receivedAt: -1 });
 taskRunSchema.index({ outcome: 1, receivedAt: -1 });
 taskRunSchema.index({ bookingId: 1, receivedAt: -1 });

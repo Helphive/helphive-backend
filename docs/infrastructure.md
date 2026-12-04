@@ -72,7 +72,8 @@ when every changed file matches its `ignoredFiles`: `edge/**`, `**/*.md` and `do
 2. **Push** the image, tagged with the commit SHA, to Artifact Registry.
 3. **Deploy:** `gcloud run services update helphive-backend` with the new image, labelled with the commit and build,
    and the `/readyz` startup probe.
-4. **Prune:** delete every image of the package.
+4. **Prune:** delete every image of the package, and every Cloud Run revision except the newest 5 (older ones
+   can't start without their image).
 
 After a deploy, poll `https://api.helphive.himaiz.com/readyz` until it answers 200 with `"database":"ok"`.
 
@@ -208,6 +209,14 @@ The API only serves genuine app and website builds on its public routes:
   The API connects as the database user `helphive-app`, which has `readWrite` on `Helphive-Dev` only. The connection
   string is `DATABASE_URI` in `helphive-secrets`.
 - Files live in the Cloud Storage buckets listed above.
+- **Retention** (nothing grows without a cutoff):
+    - The cluster is the free M0 tier, so Atlas keeps no backups or snapshots.
+    - Webhook deliveries, Cloud Tasks runs, risk hits, charges and observations, and observability releases expire a
+      year after their date (TTL indexes, `dal/models/retention.ts`).
+    - Observability metrics, error occurrences and groups, dependency checks and alerts expire after 14 to 90 days
+      (`OBS_*_RETENTION_DAYS`).
+    - Rate-limit counters and admin sessions expire on their own TTL.
+    - Business events (`events`) and the admin audit log (`auditlogs`) are kept on purpose and have no TTL.
 
 ## Third-party services
 

@@ -1,4 +1,5 @@
 import mongoose, { Schema, Types } from "mongoose";
+import { OPERATIONAL_RECORD_TTL_SECONDS } from "./retention";
 
 // Operational records for the observability module: dependency checks, releases, alert rules, alerts and the
 // evaluator lease. All small; history collections expire on `expireAt`.
@@ -55,6 +56,8 @@ const releaseSchema = new Schema<ReleaseDoc>(
 );
 releaseSchema.index({ revision: 1 }, { unique: true });
 releaseSchema.index({ firstSeenAt: -1 });
+// A release no revision has reported for a year is removed (a live one keeps touching lastSeenAt).
+releaseSchema.index({ lastSeenAt: 1 }, { expireAfterSeconds: OPERATIONAL_RECORD_TTL_SECONDS });
 
 export const ReleaseModel = mongoose.model<ReleaseDoc>("ObsRelease", releaseSchema);
 

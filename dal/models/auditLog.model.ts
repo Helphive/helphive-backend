@@ -1,7 +1,9 @@
 import mongoose, { Schema, Types } from "mongoose";
+import { HISTORY_RECORD_TTL_SECONDS } from "./retention";
 
 // Append-only record of admin actions and admin sign-ins. Written only through lib/audit.ts. Every update and delete
-// path Mongoose offers is refused below, and tests/audit.test.ts checks that no code calls one.
+// path Mongoose offers is refused below, and tests/audit.test.ts checks that no code calls one. Entries are removed
+// only by MongoDB's TTL monitor, two years after `at` (dal/models/retention.ts).
 export interface AuditLogDoc {
 	_id: Types.ObjectId;
 	at: Date;
@@ -42,6 +44,7 @@ const auditLogSchema = new Schema<AuditLogDoc>(
 );
 
 auditLogSchema.index({ at: -1 });
+auditLogSchema.index({ at: 1 }, { expireAfterSeconds: HISTORY_RECORD_TTL_SECONDS });
 auditLogSchema.index({ "actor.id": 1, at: -1 });
 auditLogSchema.index({ action: 1, at: -1 });
 auditLogSchema.index({ "target.type": 1, "target.id": 1, at: -1 });

@@ -176,7 +176,7 @@ Both the API and the edge Worker follow the shared logging standard (`LOGGING.md
   `REFRESH_TOKEN_SECRET`, `RESEND_API_KEY`, `STRIPE_CONNECTED_WEBHOOK_SECRET`, `STRIPE_SECRET_KEY`,
   `STRIPE_WEBHOOK_SECRET`.
 - **Plain Cloud Run variables** (not secret): `NODE_ENV`, `CLIENT_ATTEST_MODE`, `ORIGIN_AUTH_MODE`,
-  `RECAPTCHA_SITE_KEY`, `GOOGLE_CLOUD_PROJECT`, `ONE_SIGNAL_APP_ID`, `RESEND_AUDIENCE_ID`, `COMETCHAT_APP_ID`,
+  `RECAPTCHA_SITE_KEY`, `GOOGLE_CLOUD_PROJECT`, `ONE_SIGNAL_APP_ID`, `RESEND_SEGMENT_ID`, `COMETCHAT_APP_ID`,
   `COMETCHAT_REGION`, `ADMIN_CONSOLE_ORIGINS`, `ADMIN_ACCESS_TOKEN_TTL`. Every variable the server reads is listed,
   with notes, in `.env.example`.
 - **Cloudflare:** the Worker secret `ORIGIN_AUTH` on `helphive-api-edge` (same value as in `helphive-secrets`). The

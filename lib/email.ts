@@ -1,4 +1,4 @@
-// The one outbound email module. Every email and every Resend audience contact goes through here, so the recipient
+// The one outbound email module. Every email and every Resend contact goes through here, so the recipient
 // policy (lib/emailPolicy.ts) applies to all of them. Never throws: callers get a typed result.
 import type { ReactElement } from "react";
 import { Resend } from "resend";
@@ -106,7 +106,7 @@ export const sendEmail = async (input: SendEmailInput): Promise<EmailResult> => 
 	}
 };
 
-/** Adds a sign-up to the Resend audience, under the same policy (a blocked address is skipped, not added). */
+/** Adds a sign-up to the HelpHive segment in Resend, under the same policy (a blocked address is skipped, not added). */
 export const addAudienceContact = async (input: {
 	email: string;
 	firstName?: string;
@@ -115,16 +115,16 @@ export const addAudienceContact = async (input: {
 }): Promise<EmailResult> => {
 	const check = await emailAllowed("audience-contact", input.email, input.userId);
 	if (!check.allowed) return { status: "skipped", reason: check.reason };
-	// Resend 6 treats an empty audienceId as "no audience" and would create an unlisted contact; never do that.
-	const audienceId = process.env.RESEND_AUDIENCE_ID;
-	if (!audienceId) return { status: "failed", error: "RESEND_AUDIENCE_ID is not set" };
+	// Without a segment the contact would land only in Resend's catch-all General list; never do that.
+	const segmentId = process.env.RESEND_SEGMENT_ID;
+	if (!segmentId) return { status: "failed", error: "RESEND_SEGMENT_ID is not set" };
 	try {
 		const response = await resend().contacts.create({
 			email: input.email,
 			firstName: input.firstName,
 			lastName: input.lastName,
 			unsubscribed: false,
-			audienceId,
+			segments: [{ id: segmentId }],
 		});
 		if (response.error) {
 			const message = String((response.error as { message?: unknown }).message ?? response.error);
@@ -137,7 +137,7 @@ export const addAudienceContact = async (input: {
 };
 
 /**
- * Adds a person to the audience once their email is verified (never at sign-up, so an address nobody confirmed is
+ * Adds a person to the HelpHive segment once their email is verified (never at sign-up, so an address nobody confirmed is
  * never a contact). Never throws: verifying an email must not depend on Resend.
  */
 export const addVerifiedContact = async (user: {

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 
-// The Resend audience must only hold addresses their owner confirmed: sign-up never adds a contact, verification does.
+// The Resend segment must only hold addresses their owner confirmed: sign-up never adds a contact, verification does.
 const read = (file: string) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 
 test("sign-up does not add an audience contact; verifying the email does", () => {
@@ -28,4 +28,12 @@ test("sign-up does not add an audience contact; verifying the email does", () =>
 			.map((f) => path.join(dir, f).split(path.sep).join("/")),
 	);
 	assert.deepEqual(callers.sort(), ["controllers/user-controllers/auth.controller.ts", "lib/email.ts"]);
+});
+
+test("new contacts join the segment named by RESEND_SEGMENT_ID, never the legacy audience", () => {
+	const email = read("lib/email.ts");
+	assert.match(email, /segments: \[\{ id: segmentId \}\]/);
+	assert.match(email, /process\.env\.RESEND_SEGMENT_ID/);
+	assert.doesNotMatch(email, /audienceId|RESEND_AUDIENCE_ID/);
+	assert.match(read("index.ts"), /!process\.env\.RESEND_SEGMENT_ID/);
 });

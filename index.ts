@@ -43,7 +43,7 @@ if (
 	!process.env.REFRESH_TOKEN_SECRET ||
 	!process.env.EMAIL_VERIFICATION_SECRET ||
 	!process.env.RESEND_API_KEY ||
-	!process.env.RESEND_AUDIENCE_ID ||
+	!process.env.RESEND_SEGMENT_ID ||
 	!process.env.STRIPE_SECRET_KEY ||
 	!process.env.STRIPE_WEBHOOK_SECRET ||
 	!process.env.ONE_SIGNAL_APP_ID ||

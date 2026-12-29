@@ -82,14 +82,14 @@ export const RefundEmail = ({
 	);
 };
 
-RefundEmail.defaultProps = {
+RefundEmail.PreviewProps = {
 	bookingId: "#657H2G",
 	refundAmount: 120.0,
 	refundId: "#657H2G",
 	refundCreated: new Date(),
 	refundStatus: "succeeded",
 	destinationAccountType: "card",
-};
+} as RefundEmailProps;
 
 export default RefundEmail;
 

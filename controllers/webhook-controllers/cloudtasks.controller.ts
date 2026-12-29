@@ -24,6 +24,7 @@ import {
 	sendBookingNoShowNotification,
 } from "../user-controllers/utils/user.utils";
 import { blocksEarningRelease, recordBlocked } from "../../lib/risk/holds";
+import { runEvaluationTask } from "../../lib/risk/engine";
 import log from "../../lib/logger";
 
 export const handleGoogleCloudTasksEarningComplete = async (req: Request, res: Response) => {
@@ -322,4 +323,28 @@ export const handleGoogleCloudTasksChatWindow = async (req: Request, res: Respon
 		log.error("checking_chat_window_failed", "Error checking a chat window", error);
 		return res.status(500).json({ message: "Internal server error" });
 	}
+};
+
+/**
+ * POST /webhook/google-cloud-tasks/risk-evaluate { userId, trigger }: one risk evaluation, queued by
+ * scheduleEvaluation (lib/risk/engine.ts). Always answered 200: an evaluation is not safe to repeat blindly, and the
+ * queue would retry up to 100 times, so a failure is only logged, as it was in the in-process queue.
+ */
+export const handleGoogleCloudTasksRiskEvaluate = async (req: Request, res: Response) => {
+	const { userId, trigger } = req.body ?? {};
+	const type = trigger?.type;
+	const eventId = trigger?.eventId;
+	if (
+		typeof userId !== "string" ||
+		!isValidObjectId(userId) ||
+		typeof type !== "string" ||
+		!type ||
+		type.length > 100 ||
+		(eventId !== undefined && (typeof eventId !== "string" || eventId.length > 100))
+	) {
+		return res.status(200).json({ message: "missing or malformed evaluation" });
+	}
+	const done = await runEvaluationTask(userId, eventId === undefined ? { type } : { type, eventId });
+	if (!done) res.locals.taskFailed = true;
+	return res.status(200).json({ message: done ? "Risk evaluation done" : "Risk evaluation failed" });
 };

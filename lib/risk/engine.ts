@@ -18,6 +18,7 @@ import {
 } from "../../dal/models/risk.model";
 import { SEARCH_COLLATION } from "../adminSearch";
 import { emitEvent, onEventRecorded } from "../events";
+import { enqueueTask, taskId } from "../taskQueue";
 import { recordAudit } from "../audit";
 import { suspendUpdate } from "../suspension";
 import { isDemoAccountEmail } from "../../config/demoAccounts";
@@ -717,6 +718,54 @@ export const recordPositionCheck = async (event: RiskEvent) => {
 };
 
 // --- The queue -----------------------------------------------------------------------------------------------------
+//
+// In production each evaluation is a Cloud Tasks call (POST /webhook/google-cloud-tasks/risk-evaluate), so it runs
+// inside a request: with request-based CPU an evaluation left running after a response stalls and times out
+// (2026-12-03). One task per person per 10-second window, run 2 s after the window ends, so a burst of events
+// (booking, payment, notification) is still evaluated once, after all of it is written. Without Cloud Tasks (local
+// runs, tests), or if a task cannot be created, the in-process queue below does it.
+
+/** Events for one person within this window share one evaluation. */
+export const RISK_TASK_WINDOW_MS = 10_000;
+
+/** The task for this person and moment: its name (one per window) and when it runs. */
+export const evaluationTaskFor = (userId: string, now = Date.now()) => {
+	const window = Math.floor(now / RISK_TASK_WINDOW_MS);
+	return {
+		name: taskId("risk", userId, String(window)),
+		at: new Date((window + 1) * RISK_TASK_WINDOW_MS + QUEUE_DELAY_MS),
+	};
+};
+
+/** True once the evaluation is queued as a task (or already was); false when the in-process queue must do it. */
+const queueEvaluationTask = async (userId: string, trigger: EvaluationTrigger) => {
+	try {
+		const task = evaluationTaskFor(userId);
+		return (await enqueueTask({ path: "risk-evaluate", body: { userId, trigger }, ...task })) !== "off";
+	} catch (error) {
+		log.warn("risk_task_enqueue_failed", "Risk: could not queue an evaluation; running it here", error);
+		return false;
+	}
+};
+
+/** Runs one queued evaluation for the Cloud Tasks call. False when it failed or timed out (already logged). */
+export const runEvaluationTask = async (userId: string, trigger: EvaluationTrigger) => {
+	let deadline: NodeJS.Timeout | undefined;
+	try {
+		await Promise.race([
+			evaluateUser(userId, trigger),
+			new Promise((_, reject) => {
+				deadline = setTimeout(() => reject(new Error("evaluation timed out")), EVALUATION_TIMEOUT_MS);
+			}),
+		]);
+		return true;
+	} catch (error) {
+		log.error("risk_evaluation_failed", `Risk evaluation failed for user ${userId}`, error);
+		return false;
+	} finally {
+		if (deadline) clearTimeout(deadline);
+	}
+};
 
 /** People waiting for evaluation; a second event for the same person before it runs is merged. */
 const pending = new Map<string, EvaluationTrigger>();
@@ -751,9 +800,19 @@ const drain = async () => {
 	}
 };
 
-export const scheduleEvaluation = (userIds: string[], trigger: EvaluationTrigger) => {
+/** Never rejects. Resolves once the tasks are queued, so a caller inside a request can wait for that. */
+export const scheduleEvaluation = async (userIds: string[], trigger: EvaluationTrigger): Promise<void> => {
+	const valid = userIds.filter((userId) => /^[a-f\d]{24}$/i.test(userId));
+	if (!process.env.GOOGLE_CLOUD_TASKS_SECRET) return scheduleInProcess(valid, trigger);
+	await Promise.all(
+		valid.map(async (userId) => {
+			if (!(await queueEvaluationTask(userId, trigger))) scheduleInProcess([userId], trigger);
+		}),
+	);
+};
+
+const scheduleInProcess = (userIds: string[], trigger: EvaluationTrigger) => {
 	for (const userId of userIds) {
-		if (!/^[a-f\d]{24}$/i.test(userId)) continue;
 		if (!pending.has(userId) && pending.size >= MAX_PENDING) {
 			log.warn("risk_queue_full", "Risk evaluation queue is full; an evaluation was skipped.");
 			continue;
@@ -781,7 +840,7 @@ export const handleRecordedEvent = (doc: Record<string, unknown>) => {
 					const booking: any = await BookingModel.findById(event.bookingId, "userId").lean().exec();
 					if (booking) people = [...new Set([...people, String(booking.userId)])];
 				}
-				scheduleEvaluation(people, trigger);
+				await scheduleEvaluation(people, trigger);
 			} catch (error) {
 				log.error("risk_event_failed", `Risk: could not handle event ${event.type}`, error);
 			}

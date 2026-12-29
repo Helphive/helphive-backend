@@ -293,10 +293,10 @@ const serve = async (build: (app: express.Express) => void) => {
 test("middleware: off never checks; log never blocks but logs; enforce answers 428", async () => {
 	const app = await serve((a) => {
 		a.use(["/auth", "/email", "/public"], clientPassGuard);
-		a.all("/auth/*", (_req, res) => res.json({ ok: true, outcome: res.locals.clientPass?.outcome ?? null }));
-		a.all("/email/*", (_req, res) => res.json({ ok: true }));
-		a.all("/public/*", (_req, res) => res.json({ ok: true }));
-		a.all("/admin/*", (_req, res) => res.json({ ok: true }));
+		a.all("/auth/{*path}", (_req, res) => res.json({ ok: true, outcome: res.locals.clientPass?.outcome ?? null }));
+		a.all("/email/{*path}", (_req, res) => res.json({ ok: true }));
+		a.all("/public/{*path}", (_req, res) => res.json({ ok: true }));
+		a.all("/admin/{*path}", (_req, res) => res.json({ ok: true }));
 		a.post("/client-errors", (_req, res) => res.json({ ok: true }));
 	});
 	try {
@@ -376,7 +376,7 @@ test("middleware: off never checks; log never blocks but logs; enforce answers 4
 test("middleware: without a usable secret, enforce only logs (and logs the error once)", async () => {
 	const app = await serve((a) => {
 		a.use("/auth", clientPassGuard);
-		a.all("/auth/*", (_req, res) => res.json({ ok: true }));
+		a.all("/auth/{*path}", (_req, res) => res.json({ ok: true }));
 	});
 	try {
 		await withEnv({ CLIENT_ATTEST_MODE: "enforce", CLIENT_PASS_SECRET: "too-short" }, async () => {

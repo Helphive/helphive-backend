@@ -12,7 +12,7 @@ import path from "node:path";
 import dotenv from "dotenv";
 import mongoose from "mongoose";
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 const MODELS_DIR = path.join(__dirname, "..", "dal", "models");
 

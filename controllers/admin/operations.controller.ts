@@ -585,7 +585,7 @@ export const handleUpdateNote = async (req: Request, res: Response) => {
 		const updated = await AdminNoteModel.findOneAndUpdate(
 			{ _id: note._id, deletedAt: null, body: before },
 			{ $set: { body, editedAt: new Date() } },
-			{ new: true },
+			{ returnDocument: "after" },
 		).exec();
 		if (!updated) return res.status(409).json({ message: "This note changed meanwhile. Reload it." });
 		await recordAudit(

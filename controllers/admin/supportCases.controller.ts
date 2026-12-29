@@ -347,7 +347,7 @@ export const handleUpdateCase = async (req: Request, res: Response) => {
 		const updated = await SupportCaseModel.findOneAndUpdate(
 			{ _id: c._id, version: c.version },
 			{ $set: set, $inc: { version: 1 } },
-			{ new: true },
+			{ returnDocument: "after" },
 		)
 			.lean()
 			.exec();
@@ -381,7 +381,7 @@ export const handleAddCaseNote = async (req: Request, res: Response) => {
 		const updated = await SupportCaseModel.findOneAndUpdate(
 			{ _id: req.params.id },
 			{ $push: { notes: note }, $set: { lastActivityAt: note.at }, $inc: { version: 1 } },
-			{ new: true },
+			{ returnDocument: "after" },
 		)
 			.lean()
 			.exec();
@@ -528,7 +528,7 @@ export const handleLinkCaseAction = async (req: Request, res: Response) => {
 		const updated = await SupportCaseModel.findOneAndUpdate(
 			{ _id: req.params.id },
 			{ $push: { actions: action }, $set: { lastActivityAt: action.at }, $inc: { version: 1 } },
-			{ new: true },
+			{ returnDocument: "after" },
 		)
 			.lean()
 			.exec();
@@ -571,7 +571,7 @@ export const handleResolveCase = async (req: Request, res: Response) => {
 		const updated = await SupportCaseModel.findOneAndUpdate(
 			{ _id: c._id, version: c.version },
 			{ $set: { status: "resolved", resolution, lastActivityAt: resolution.at }, $inc: { version: 1 } },
-			{ new: true },
+			{ returnDocument: "after" },
 		)
 			.lean()
 			.exec();

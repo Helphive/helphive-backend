@@ -38,7 +38,7 @@ export const cancelBookingTransition = async (input: CancelInput): Promise<Booki
 	const cancelled = await BookingModel.findOneAndUpdate(
 		{ _id: input.bookingId, status: input.fromStatus ?? "pending" },
 		{ $set: { status: "cancelled", cancelledAt: new Date(), cancelledBy: input.cancelledBy } },
-		{ new: true },
+		{ returnDocument: "after" },
 	).exec();
 	if (!cancelled) return null;
 
@@ -100,7 +100,7 @@ export const completeBookingTransition = async (input: CompleteInput): Promise<C
 	const completed = await BookingModel.findOneAndUpdate(
 		{ _id: booking._id, status: "in progress" },
 		{ $set: { status: "completed", completedAt: new Date(), completedBy: input.completedBy } },
-		{ new: true },
+		{ returnDocument: "after" },
 	).exec();
 	if (!completed) return null;
 

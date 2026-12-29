@@ -36,7 +36,7 @@ export const mongoLeaseStore: LeaseStore = {
 			const result = await LeaseModel.findOneAndUpdate(
 				{ _id: name, $or: [{ holder }, { expiresAt: { $lte: now } }] },
 				{ $set: { holder, expiresAt } },
-				{ upsert: true, new: true },
+				{ upsert: true, returnDocument: "after" },
 			)
 				.lean()
 				.exec();

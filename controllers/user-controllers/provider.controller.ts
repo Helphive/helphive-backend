@@ -164,7 +164,11 @@ export const handleUpdateProviderAvailability = async (req: Request, res: Respon
 		}
 		if (selectedJobTypes) update.selectedJobTypes = selectedJobTypes.map((id: number) => ({ id: Number(id) }));
 
-		const previous = await UserModel.findOneAndUpdate({ email: req.user }, { $set: update }, { new: false }).exec();
+		const previous = await UserModel.findOneAndUpdate(
+			{ email: req.user },
+			{ $set: update },
+			{ returnDocument: "before" },
+		).exec();
 		if (!previous) {
 			return res.status(404).json({ message: "User not found." });
 		}
@@ -365,7 +369,7 @@ export const handleAcceptBooking = async (req: Request, res: Response) => {
 		const accepted = await BookingModel.findOneAndUpdate(
 			{ _id: booking._id, status: "pending", providerId: null },
 			{ $set: { providerId: user._id, acceptedAt } },
-			{ new: true },
+			{ returnDocument: "after" },
 		).exec();
 		if (!accepted) {
 			return res.status(409).json({ message: "Booking has already been accepted by another provider." });
@@ -507,7 +511,7 @@ export const handleGetStripeConnectedAccount = async (req: Request, res: Respons
 			const stored = await UserModel.findOneAndUpdate(
 				{ email: email, stripeConnectedAccountId: { $in: ["", null] } },
 				{ $set: { stripeConnectedAccountId: account.id } },
-				{ new: true },
+				{ returnDocument: "after" },
 			).exec();
 			connectedAccountId =
 				stored?.stripeConnectedAccountId ??
@@ -637,7 +641,7 @@ export const handleCreatePayout = async (req: Request, res: Response) => {
 			currency: null,
 		};
 		try {
-			const payoutDetails = await stripe.payouts.retrieve(payout.id, {
+			const payoutDetails = await stripe.payouts.retrieve(payout.id, undefined, {
 				stripeAccount: user.stripeConnectedAccountId,
 			});
 			const destinationDetails =
@@ -664,8 +668,7 @@ export const handleCreatePayout = async (req: Request, res: Response) => {
 			amount: amount,
 			currency: "usd",
 			payoutId: payout.id,
-			status: payout.status,
-			paymentMethod: "stripe",
+			status: payout.status as "pending" | "paid" | "failed" | "cancelled",
 			destinationAccount: user.stripeConnectedAccountId,
 			destinationDetails: destinationInfo,
 		});

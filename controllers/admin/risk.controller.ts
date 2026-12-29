@@ -450,17 +450,15 @@ export const handleUpdateRule = async (req: Request, res: Response) => {
 				},
 				$inc: { version: 1 },
 			},
-			{ new: true },
+			{ returnDocument: "after" },
 		)
 			.lean()
 			.exec();
 		if (!updated) {
-			return res
-				.status(409)
-				.json({
-					code: "version_conflict",
-					message: "Someone changed this rule meanwhile. Reload it and try again.",
-				});
+			return res.status(409).json({
+				code: "version_conflict",
+				message: "Someone changed this rule meanwhile. Reload it and try again.",
+			});
 		}
 		invalidateRules();
 		const fields = Object.keys(changes);
@@ -1021,7 +1019,7 @@ const loadCase = (id: string) => RiskCaseModel.findById(id).lean().exec() as Pro
 /** POST /admin/risk/cases/:id/assign { assignee: "me" | adminId | null } */
 export const handleAssignCase = async (req: Request, res: Response) => {
 	try {
-		const riskCase = await loadCase(req.params.id);
+		const riskCase = await loadCase(req.params.id as string);
 		if (!riskCase) return res.status(404).json({ message: "Case not found." });
 		const value = req.body.assignee;
 		let assignee: { id: unknown; email: string } | null = null;
@@ -1059,7 +1057,7 @@ export const handleCaseStatus = async (req: Request, res: Response) => {
 		const before: any = await RiskCaseModel.findOneAndUpdate(
 			{ _id: req.params.id, active: true },
 			{ $set: { status } },
-			{ new: false },
+			{ returnDocument: "before" },
 		)
 			.lean()
 			.exec();
@@ -1088,7 +1086,7 @@ export const handleCaseStatus = async (req: Request, res: Response) => {
 /** POST /admin/risk/cases/:id/notes { body } */
 export const handleCaseNote = async (req: Request, res: Response) => {
 	try {
-		const riskCase = await loadCase(req.params.id);
+		const riskCase = await loadCase(req.params.id as string);
 		if (!riskCase) return res.status(404).json({ message: "Case not found." });
 		const note = {
 			_id: new mongoose.Types.ObjectId(),
@@ -1133,7 +1131,7 @@ export const handleDecideCase = async (req: Request, res: Response) => {
 				$push: { history: { at: decision.at, action: "decided", by: by(req), detail: { outcome } } },
 				$inc: { version: 1 },
 			},
-			{ new: false },
+			{ returnDocument: "before" },
 		)
 			.lean()
 			.exec();
@@ -1205,12 +1203,10 @@ const placeHoldFor = async (req: Request, res: Response, userId: string, kind: H
 		},
 	});
 	if (!created)
-		return res
-			.status(409)
-			.json({
-				message: "This provider already has an active hold of this kind.",
-				hold: holdView(hold.toObject()),
-			});
+		return res.status(409).json({
+			message: "This provider already has an active hold of this kind.",
+			hold: holdView(hold.toObject()),
+		});
 	await recordAudit(
 		{
 			action: "risk.hold_placed",
@@ -1266,7 +1262,7 @@ const releaseHoldFor = async (req: Request, holdId: string) => {
 /** POST /admin/risk/cases/:id/hold { kind, reason } */
 export const handleCaseHold = async (req: Request, res: Response) => {
 	try {
-		const riskCase = await caseUser(res, req.params.id);
+		const riskCase = await caseUser(res, req.params.id as string);
 		if (!riskCase) return;
 		await placeHoldFor(req, res, String(riskCase.userId), req.body.kind, riskCase._id);
 		if (res.statusCode === 201) await noteOnCase(req, riskCase, "hold_placed", { kind: req.body.kind });
@@ -1278,7 +1274,7 @@ export const handleCaseHold = async (req: Request, res: Response) => {
 /** POST /admin/risk/cases/:id/release-holds { reason }: releases every active hold on the case's person. */
 export const handleCaseReleaseHolds = async (req: Request, res: Response) => {
 	try {
-		const riskCase = await caseUser(res, req.params.id);
+		const riskCase = await caseUser(res, req.params.id as string);
 		if (!riskCase) return;
 		const holds = await RiskHoldModel.find({ userId: riskCase.userId, active: true }, "_id").lean().exec();
 		if (!holds.length) return res.status(409).json({ message: "This person has no active hold." });
@@ -1317,7 +1313,7 @@ const delegate = async (
 export const handleCaseSuspend = async (req: Request, res: Response) => {
 	try {
 		if (!can(req, "users.manage")) return forbidden(res, "users.manage");
-		const riskCase = await caseUser(res, req.params.id);
+		const riskCase = await caseUser(res, req.params.id as string);
 		if (!riskCase) return;
 		await delegate(req, res, riskCase, String(riskCase.userId), handleSuspendUser, "suspended");
 	} catch (error) {
@@ -1329,7 +1325,7 @@ export const handleCaseSuspend = async (req: Request, res: Response) => {
 export const handleCaseReinstate = async (req: Request, res: Response) => {
 	try {
 		if (!can(req, "users.manage")) return forbidden(res, "users.manage");
-		const riskCase = await caseUser(res, req.params.id);
+		const riskCase = await caseUser(res, req.params.id as string);
 		if (!riskCase) return;
 		await delegate(req, res, riskCase, String(riskCase.userId), handleReinstateUser, "reinstated");
 	} catch (error) {
@@ -1344,7 +1340,7 @@ export const handleCaseReinstate = async (req: Request, res: Response) => {
 export const handleCaseRefund = async (req: Request, res: Response) => {
 	try {
 		if (!can(req, "payments.refund")) return forbidden(res, "payments.refund");
-		const riskCase = await loadCase(req.params.id);
+		const riskCase = await loadCase(req.params.id as string);
 		if (!riskCase) return res.status(404).json({ message: "Case not found." });
 		const paymentId = String(req.body.paymentId);
 		const payment: any = await PaymentModel.findById(paymentId, "bookingId").lean().exec();
@@ -1405,7 +1401,7 @@ export const handlePlaceHold = async (req: Request, res: Response) => {
 /** POST /admin/risk/holds/:id/release { reason } */
 export const handleReleaseHold = async (req: Request, res: Response) => {
 	try {
-		const released = await releaseHoldFor(req, req.params.id);
+		const released = await releaseHoldFor(req, req.params.id as string);
 		if (!released) {
 			return (await RiskHoldModel.exists({ _id: req.params.id }))
 				? res.status(409).json({ message: "This hold is already released." })
@@ -1522,12 +1518,10 @@ const addEntry = async (req: Request, res: Response, list: ListType, caseId?: un
 		.lean()
 		.exec();
 	if (existing)
-		return res
-			.status(409)
-			.json({
-				message: `This ${LIST_KIND_LABELS[kind].toLowerCase()} is already on the ${list} list.`,
-				entry: listView(existing, false),
-			});
+		return res.status(409).json({
+			message: `This ${LIST_KIND_LABELS[kind].toLowerCase()} is already on the ${list} list.`,
+			entry: listView(existing, false),
+		});
 	const entry = await RiskListModel.create({
 		list,
 		kind,
@@ -1535,7 +1529,7 @@ const addEntry = async (req: Request, res: Response, list: ListType, caseId?: un
 		reason: String(req.body.reason),
 		expiresAt: req.body.expiresAt ? new Date(req.body.expiresAt) : null,
 		createdBy: adminRef(req),
-		caseId: caseId ?? null,
+		caseId: (caseId ?? null) as string | null,
 	});
 	invalidateLists();
 	await recordAudit(
@@ -1572,7 +1566,7 @@ export const handleAddListEntry = async (req: Request, res: Response) => {
 /** POST /admin/risk/cases/:id/block { kind, value, reason, expiresAt? }: a block entry linked to the case. */
 export const handleCaseBlock = async (req: Request, res: Response) => {
 	try {
-		const riskCase = await loadCase(req.params.id);
+		const riskCase = await loadCase(req.params.id as string);
 		if (!riskCase) return res.status(404).json({ message: "Case not found." });
 		await addEntry(req, res, "block", riskCase._id);
 		if (res.statusCode === 201) await noteOnCase(req, riskCase, "blocked", { kind: req.body.kind });
@@ -1588,7 +1582,7 @@ export const handleUpdateListEntry = async (req: Request, res: Response) => {
 		const before: any = await RiskListModel.findOneAndUpdate(
 			{ _id: req.params.id, removedAt: null },
 			{ $set: { expiresAt } },
-			{ new: false },
+			{ returnDocument: "before" },
 		)
 			.lean()
 			.exec();
@@ -1634,7 +1628,7 @@ export const handleRemoveListEntry = async (req: Request, res: Response) => {
 		const before: any = await RiskListModel.findOneAndUpdate(
 			{ _id: req.params.id, removedAt: null },
 			{ $set: { removedAt: new Date(), removedBy: adminRef(req) } },
-			{ new: false },
+			{ returnDocument: "before" },
 		)
 			.lean()
 			.exec();

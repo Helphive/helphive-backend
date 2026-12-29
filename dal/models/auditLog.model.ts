@@ -55,8 +55,8 @@ export class AuditLogImmutableError extends Error {
 	}
 }
 
-const refuse = function (next: (error?: Error) => void) {
-	next(new AuditLogImmutableError());
+const refuse = async function () {
+	throw new AuditLogImmutableError();
 };
 
 const MUTATING_QUERIES = [
@@ -73,15 +73,12 @@ for (const op of MUTATING_QUERIES) auditLogSchema.pre(op as any, { query: true, 
 auditLogSchema.pre("deleteOne", { document: true, query: false }, refuse as any);
 // "validate" runs before "save"; both refuse a document that already exists.
 for (const hook of ["validate", "save"] as const) {
-	auditLogSchema.pre(hook, function (next) {
-		if (!this.isNew) return next(new AuditLogImmutableError());
-		next();
+	auditLogSchema.pre(hook, async function () {
+		if (!this.isNew) throw new AuditLogImmutableError();
 	});
 }
 auditLogSchema.pre("bulkWrite" as any, refuse as any);
-auditLogSchema.pre("insertMany", function (next: (error?: Error) => void) {
-	next(new AuditLogImmutableError());
-});
+auditLogSchema.pre("insertMany", refuse);
 
 const AuditLogModel = mongoose.model<AuditLogDoc>("AuditLog", auditLogSchema);
 

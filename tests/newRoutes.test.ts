@@ -85,10 +85,10 @@ test("every new user route: authentication, then a rate limit, then validation, 
 });
 
 test("the new routers are mounted under /auth without changing existing routes", () => {
-	const mounts = auth.stack.filter((layer: any) => !layer.route).map((layer: any) => String(layer.regexp));
+	const mounts = auth.stack.filter((layer: any) => !layer.route && !layer.slash);
 	for (const prefix of ["places", "chat", "push"]) {
 		assert.ok(
-			mounts.some((m: string) => m.includes(`\\/${prefix}`)),
+			mounts.some((layer: any) => layer.matchers.some((match: any) => match(`/${prefix}`))),
 			`/auth/${prefix} mounted`,
 		);
 	}

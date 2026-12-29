@@ -3,7 +3,7 @@
 // transitions (utils/bookingActions.utils.ts) and refund path (refundPaymentIfPaid); none moves money another way.
 import { Request, Response } from "express";
 import BookingModel from "../../dal/models/booking.model";
-import PaymentModel from "../../dal/models/payment.model";
+import PaymentModel, { type Payment } from "../../dal/models/payment.model";
 import EarningModel from "../../dal/models/earning.model";
 import NotificationModel from "../../dal/models/notification.model";
 import TaskRunModel from "../../dal/models/taskRun.model";
@@ -107,14 +107,16 @@ const bookingIdsByPayment = async (paymentState?: string, refundState?: string) 
 				.exec();
 			clauses.push({ _id: { $nin: paid } });
 		} else {
-			const status = paymentState === "paid" ? "completed" : paymentState;
+			const status = (paymentState === "paid" ? "completed" : paymentState) as Payment["status"];
 			const ids = await PaymentModel.distinct("bookingId", { status }).maxTimeMS(DETAIL_TIME_LIMIT_MS).exec();
 			clauses.push({ _id: { $in: ids } });
 		}
 	}
 	if (refundState) {
-		const refunded = { refundId: { $type: "string" } };
-		const filter = ["none", "any"].includes(refundState) ? refunded : { ...refunded, refundStatus: refundState };
+		const refunded = { refundId: { $type: "string" as const } };
+		const filter = ["none", "any"].includes(refundState)
+			? refunded
+			: { ...refunded, refundStatus: refundState as Payment["refundStatus"] };
 		const ids = await PaymentModel.distinct("bookingId", filter).maxTimeMS(DETAIL_TIME_LIMIT_MS).exec();
 		clauses.push({ _id: refundState === "none" ? { $nin: ids } : { $in: ids } });
 	}
@@ -470,7 +472,7 @@ export const handleReleaseBooking = async (req: Request, res: Response) => {
 		const released = await BookingModel.findOneAndUpdate(
 			{ _id: booking._id, status: "pending", providerId },
 			{ $set: { providerId: null, acceptedAt: null, userApprovalRequested: false, startRequestedAt: null } },
-			{ new: true },
+			{ returnDocument: "after" },
 		).exec();
 		if (!released) return res.status(409).json({ message: "This booking changed meanwhile. Reload it." });
 

@@ -131,7 +131,11 @@ export const handleStripeEventTask = async (req: Request, res: Response) => {
 	let event: Stripe.Event;
 	try {
 		const stripeAccount = endpoint === "connected" && typeof account === "string" && ACCOUNT_ID.test(account);
-		event = await stripe.events.retrieve(eventId, stripeAccount ? { stripeAccount: account } : undefined);
+		event = await stripe.events.retrieve(
+			eventId,
+			undefined,
+			stripeAccount ? { stripeAccount: account } : undefined,
+		);
 	} catch (error) {
 		if (taskRetryCount(req.headers["x-cloudtasks-taskretrycount"]) < STRIPE_FETCH_TRIES - 1) {
 			log.warn("stripe_task_fetch_failed", "Stripe did not return a queued event; it will be retried", error);
@@ -215,7 +219,7 @@ const updatePaymentStatus = async (
 		const payment = await PaymentModel.findOneAndUpdate(
 			{ paymentIntentId, status: { $ne: status } },
 			{ $set: { status, ...(status === "completed" ? { paidAt: new Date() } : {}) } },
-			{ new: true },
+			{ returnDocument: "after" },
 		);
 		if (!payment) {
 			log.info("payment_not_found", `Payment with intent ID ${paymentIntentId} not found or already ${status}.`);
@@ -401,7 +405,7 @@ const updatePayoutStatus = async (
 		const previous = await PayoutModel.findOneAndUpdate(
 			{ payoutId, status: { $nin: ["failed", "cancelled", status] } },
 			{ $set: { status, ...(status === "paid" ? { paidAt: now } : { failedAt: now }) } },
-			{ new: false },
+			{ returnDocument: "before" },
 		);
 		if (!previous) {
 			log.info("payout_not_found", `Payout ${payoutId} not found or already ${status}.`);

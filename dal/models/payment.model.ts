@@ -14,7 +14,7 @@ export interface PaymentRefund {
 }
 
 export interface Payment extends Document {
-	bookingId: string;
+	bookingId: mongoose.Types.ObjectId;
 	amount: number;
 	date: Date;
 	status: "pending" | "completed" | "cancelled";

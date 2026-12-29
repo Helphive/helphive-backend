@@ -338,7 +338,7 @@ export const handleRefundPayment = async (req: Request, res: Response) => {
 					refundId: payment.refundId ?? null,
 				},
 				{ $inc: { refundVersion: 1 }, $push: { refunds: newEntry } },
-				{ new: true },
+				{ returnDocument: "after" },
 			).exec();
 			if (!reserved) {
 				// A double submission of this same request lost the race to itself: point at the one in flight.

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Body, Container, Head, Heading, Html, Preview, Text } from "@react-email/components";
+import { Body, Container, Head, Heading, Html, Preview, Text } from "react-email";
 
 // A plain message from the HelpHive team: support case replies and announcements. Text only (no links or images from
 // admins); paragraphs come from blank lines in the body.

@@ -71,8 +71,8 @@ export const decideNoShow = (booking: BookingForNoShow, now: Date, graceMinutes:
 
 /** The Mongo filter for the one transition the rule makes (a start request or any other change in between loses the race). */
 export const noShowTransitionFilter = (bookingId: unknown, providerId: unknown) => ({
-	_id: bookingId,
-	status: "pending",
-	providerId,
+	_id: bookingId as string,
+	status: "pending" as const,
+	providerId: providerId as string,
 	userApprovalRequested: { $ne: true },
 });

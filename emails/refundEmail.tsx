@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Body, Container, Head, Heading, Html, Img, Link, Preview, Text } from "@react-email/components";
+import { Body, Container, Head, Heading, Html, Img, Link, Preview, Text } from "react-email";
 import { PUBLIC_BUCKET, CLIENT_BASE_URL } from "../config/config";
 
 interface RefundEmailProps {
@@ -82,14 +82,14 @@ export const RefundEmail = ({
 	);
 };
 
-RefundEmail.defaultProps = {
+RefundEmail.PreviewProps = {
 	bookingId: "#657H2G",
 	refundAmount: 120.0,
 	refundId: "#657H2G",
 	refundCreated: new Date(),
 	refundStatus: "succeeded",
 	destinationAccountType: "card",
-};
+} as RefundEmailProps;
 
 export default RefundEmail;
 

@@ -11,7 +11,7 @@
 import dotenv from "dotenv";
 import mongoose from "mongoose";
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 import BookingModel from "../dal/models/booking.model";
 import { getSettings } from "../lib/settings";

@@ -247,7 +247,7 @@ userSchema.index(
 );
 
 // Middleware to hash password before saving
-userSchema.pre("save", async function (next) {
+userSchema.pre("save", async function () {
 	const user = this as IUser;
 	// Only on create or an email change, so saving an old account never trips the unique index.
 	if (user.isNew || user.isModified("email")) user.emailCanonical = canonicalEmail(user.email);
@@ -255,7 +255,6 @@ userSchema.pre("save", async function (next) {
 		const salt = await bcrypt.genSalt(10);
 		user.password = await bcrypt.hash(user.password, salt);
 	}
-	next();
 });
 
 const UserModel: Model<IUser> = mongoose.model<IUser>("User", userSchema);

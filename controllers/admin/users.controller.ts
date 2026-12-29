@@ -1,6 +1,7 @@
 // Customers and providers in one directory (users.read), and the account actions (users.manage): suspend, reinstate,
 // end sessions, mark the email verified, resend the verification email, turn provider availability off.
 import { Request, Response } from "express";
+import type { Types } from "mongoose";
 import UserModel from "../../dal/models/user.model";
 import BookingModel from "../../dal/models/booking.model";
 import PaymentModel from "../../dal/models/payment.model";
@@ -110,7 +111,7 @@ export const searchUserIds = async (q: string | undefined) => {
 	if (q === undefined) return null;
 	const plan = buildSearchPlan(q);
 	if (!isSearchable(plan)) return [];
-	const users = await runSearch<{ _id: unknown }>(UserModel, userSearchQueries(plan), {
+	const users = await runSearch<{ _id: Types.ObjectId }>(UserModel, userSearchQueries(plan), {
 		limit: SEARCH_MATCH_LIMIT,
 		projection: "_id",
 	});
@@ -456,10 +457,10 @@ export const handleSuspendUser = async (req: Request, res: Response) => {
 		const before = await UserModel.findOneAndUpdate(
 			{ _id: req.params.id, suspended: { $ne: true } },
 			suspendUpdate(req.admin!._id, reason, now),
-			{ new: false },
+			{ returnDocument: "before" },
 		).exec();
 		if (!before) {
-			const existing = await loadUser(req.params.id);
+			const existing = await loadUser(req.params.id as string);
 			if (!existing) return res.status(404).json({ message: "User not found." });
 			return res.status(409).json({
 				message: "This account is already suspended.",
@@ -522,10 +523,10 @@ export const handleSuspendUser = async (req: Request, res: Response) => {
 export const handleReinstateUser = async (req: Request, res: Response) => {
 	try {
 		const before = await UserModel.findOneAndUpdate({ _id: req.params.id, suspended: true }, reinstateUpdate(), {
-			new: false,
+			returnDocument: "before",
 		}).exec();
 		if (!before) {
-			const existing = await loadUser(req.params.id);
+			const existing = await loadUser(req.params.id as string);
 			if (!existing) return res.status(404).json({ message: "User not found." });
 			return res.status(409).json({ message: "This account is not suspended." });
 		}
@@ -563,7 +564,7 @@ export const handleEndUserSessions = async (req: Request, res: Response) => {
 		const before = await UserModel.findOneAndUpdate(
 			{ _id: req.params.id },
 			{ $set: { sessions: [], refreshToken: [], sessionId: "" } },
-			{ new: false },
+			{ returnDocument: "before" },
 		).exec();
 		if (!before) return res.status(404).json({ message: "User not found." });
 		const sessionsEnded = before.sessions.length + (before.sessionId ? 1 : 0);
@@ -603,10 +604,10 @@ export const handleMarkEmailVerified = async (req: Request, res: Response) => {
 		const before = await UserModel.findOneAndUpdate(
 			{ _id: req.params.id, isEmailVerified: { $ne: true } },
 			{ $set: { isEmailVerified: true, emailVerificationTokens: [] } },
-			{ new: false },
+			{ returnDocument: "before" },
 		).exec();
 		if (!before) {
-			const existing = await loadUser(req.params.id);
+			const existing = await loadUser(req.params.id as string);
 			if (!existing) return res.status(404).json({ message: "User not found." });
 			return res.status(409).json({ message: "This email is already verified." });
 		}
@@ -642,7 +643,7 @@ export const handleMarkEmailVerified = async (req: Request, res: Response) => {
  */
 export const handleResendVerification = async (req: Request, res: Response) => {
 	try {
-		const user = await loadUser(req.params.id);
+		const user = await loadUser(req.params.id as string);
 		if (!user) return res.status(404).json({ message: "User not found." });
 		if (user.isEmailVerified) return res.status(409).json({ message: "This email is already verified." });
 		if (isSuspended(user)) {
@@ -690,13 +691,13 @@ export const handleResendVerification = async (req: Request, res: Response) => {
 /** POST /admin/users/:id/availability-off { reason }: the provider stops getting new-job alerts until they go online. */
 export const handleSetAvailabilityOff = async (req: Request, res: Response) => {
 	try {
-		const user = await loadUser(req.params.id);
+		const user = await loadUser(req.params.id as string);
 		if (!user) return res.status(404).json({ message: "User not found." });
 		if (!user.roles?.Provider) return res.status(409).json({ message: "This account is not a provider." });
 		const before = await UserModel.findOneAndUpdate(
 			{ _id: user._id, isProviderAvailable: true },
 			{ $set: { isProviderAvailable: false } },
-			{ new: false },
+			{ returnDocument: "before" },
 		).exec();
 		if (!before) return res.status(409).json({ message: "This provider is already unavailable." });
 		// Not enforced beyond this write: a provider app that is open and online sends its own availability with its

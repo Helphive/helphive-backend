@@ -1,13 +1,7 @@
 import mongoose from "mongoose";
 
 export type BookingDisplayStatus =
-	| "scheduled"
-	| "accepted"
-	| "awaiting_start_approval"
-	| "in_progress"
-	| "completed"
-	| "cancelled"
-	| "expired";
+	"scheduled" | "accepted" | "awaiting_start_approval" | "in_progress" | "completed" | "cancelled" | "expired";
 
 // Fields that must never be exposed when a user document is populated into a booking response.
 export { SAFE_USER_SELECT } from "../../../dal/models/user.model";

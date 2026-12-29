@@ -74,11 +74,7 @@ export interface DisputeRecord {
 }
 
 export type DisputeBusinessEvent =
-	| "dispute.created"
-	| "dispute.updated"
-	| "dispute.funds_withdrawn"
-	| "dispute.funds_reinstated"
-	| "dispute.closed";
+	"dispute.created" | "dispute.updated" | "dispute.funds_withdrawn" | "dispute.funds_reinstated" | "dispute.closed";
 
 const at = (seconds: number) => new Date(seconds * 1000);
 

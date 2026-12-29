@@ -30,7 +30,7 @@ export const blocksEarningRelease = (state: unknown) => state === "hold";
 
 /** The filter that reserves a payout amount only for a provider without a hold (missing or null flag). */
 export const payoutReservationFilter = (userId: unknown, amount: number) => ({
-	_id: userId,
+	_id: userId as string,
 	availableBalance: { $gte: amount },
 	payoutHold: { $in: [null] },
 });
@@ -94,7 +94,7 @@ export const releaseHold = async (
 				releaseReason: release.reason,
 			},
 		},
-		{ new: false },
+		{ returnDocument: "before" },
 	).exec();
 	if (!before) return null;
 	const state = await syncUserHoldFlag(before.userId);
@@ -104,7 +104,7 @@ export const releaseHold = async (
 
 /** Counts what a hold stopped (shown on the holds page). Best effort. */
 export const recordBlocked = (userId: unknown, what: "payouts" | "earnings") =>
-	RiskHoldModel.updateMany({ userId, active: true }, { $inc: { [`blocked.${what}`]: 1 } })
+	RiskHoldModel.updateMany({ userId: userId as string, active: true }, { $inc: { [`blocked.${what}`]: 1 } })
 		.exec()
 		.catch((error) =>
 			log.error("count_blocked_payout_failed", "Could not count a blocked payout or earning", error),

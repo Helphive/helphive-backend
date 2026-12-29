@@ -6,7 +6,7 @@
 import dotenv from "dotenv";
 import mongoose from "mongoose";
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 import BookingModel from "../dal/models/booking.model";
 import { bookingReference } from "../lib/operations";
@@ -18,7 +18,7 @@ const main = async () => {
 	if (!process.env.DATABASE_URI) throw new Error("DATABASE_URI is not set.");
 	mongoose.set("autoIndex", false);
 	await mongoose.connect(process.env.DATABASE_URI);
-	const missing = { reference: { $not: { $type: "string" } } };
+	const missing = { reference: { $not: { $type: "string" as const } } };
 	const total = await BookingModel.countDocuments(missing);
 	console.log(`${total} bookings without a reference.`);
 	if (apply) {

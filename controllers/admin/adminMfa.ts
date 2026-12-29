@@ -9,8 +9,7 @@ export const mfaKeys = () => {
 };
 
 export type SecondFactorResult =
-	| { ok: true; method: "totp" | "recovery"; remainingRecoveryCodes: number }
-	| { ok: false };
+	{ ok: true; method: "totp" | "recovery"; remainingRecoveryCodes: number } | { ok: false };
 
 /** The TOTP secret of an enrolled admin, or of a pending enrolment. */
 export const totpSecretOf = (sealed: string | null | undefined) =>

@@ -16,6 +16,10 @@ export interface WebhookDelivery {
 	shouldProcess: boolean;
 	/** Call with what the handler's work came to. Safe to call once; later calls are ignored. */
 	finish: (outcome: Exclude<WebhookOutcome, "received">, detail?: { note?: string; error?: unknown }) => void;
+	/** When set, tracked work is collected here so the caller can wait for it (the Cloud Tasks run of an event). */
+	pending?: Promise<unknown>[];
+	/** True when an earlier delivery of this event failed: this one runs it again (a resend from Stripe). */
+	afterFailure?: boolean;
 }
 
 /** The id of the object an event is about (pi_..., re_..., po_...), so detail pages can find their events. */
@@ -40,6 +44,7 @@ export const beginStripeDelivery = async (
 	const requestId = getRequestContext()?.requestId ?? null;
 	let recordId: unknown = null;
 	let shouldProcess = true;
+	let afterFailure = false;
 	let timer: NodeJS.Timeout | undefined;
 	try {
 		const newId = new mongoose.Types.ObjectId();
@@ -73,6 +78,7 @@ export const beginStripeDelivery = async (
 		const previous = await Promise.race([record, timeout]);
 		recordId = previous ? previous._id : newId;
 		if (previous && (previous.outcome === "processed" || previous.outcome === "ignored")) shouldProcess = false;
+		afterFailure = previous?.outcome === "failed";
 	} catch (error) {
 		log.error(
 			"record_stripe_webhook_failed",
@@ -86,6 +92,7 @@ export const beginStripeDelivery = async (
 	let finished = false;
 	return {
 		shouldProcess,
+		afterFailure,
 		finish: (outcome, detail = {}) => {
 			if (finished || !recordId) return;
 			finished = true;
@@ -108,12 +115,64 @@ export const beginStripeDelivery = async (
 	};
 };
 
-/** Runs tracked handler work in the background and records how it ended. The work's own logging is unchanged. */
+/**
+ * Records how tracked handler work ended. The work's own logging is unchanged. With `delivery.pending` the caller
+ * waits for it; without it (the console's replay) it runs on while the caller answers.
+ */
 export const trackWebhookWork = (delivery: WebhookDelivery, work: Promise<string | void>) => {
-	work.then(
+	const settled = work.then(
 		(note) => delivery.finish("processed", { note: note || undefined }),
 		(error) => delivery.finish("failed", { error }),
 	);
+	delivery.pending?.push(settled);
+};
+
+/** Work beside the handler's own (never throws, no effect on the outcome) that the caller should still wait for. */
+export const trackSideWork = (delivery: WebhookDelivery, work: Promise<unknown>) => {
+	const settled = work.catch(() => undefined);
+	delivery.pending?.push(settled);
+};
+
+/**
+ * The delivery for the Cloud Tasks run of a recorded Stripe event: `shouldProcess` is false when a run already
+ * settled it (a retried task), and `finish` records the outcome on the event's record.
+ */
+export const stripeTaskDelivery = async (eventId: string): Promise<WebhookDelivery> => {
+	const record = await WebhookEventModel.findOne({ provider: "stripe", eventId }, "outcome").lean().exec();
+	const settled = record?.outcome === "processed" || record?.outcome === "ignored";
+	let finished = false;
+	const delivery: WebhookDelivery = {
+		shouldProcess: !settled,
+		pending: [],
+		finish: (outcome, detail = {}) => {
+			if (finished || !record) return;
+			finished = true;
+			const update = WebhookEventModel.updateOne(
+				{ _id: record._id },
+				{
+					$set: {
+						outcome,
+						processedAt: new Date(),
+						note: detail.note ? detail.note.slice(0, MAX_ERROR) : null,
+						error: detail.error ? errorText(detail.error) : null,
+					},
+				},
+			)
+				.exec()
+				.catch((error) =>
+					log.error("record_stripe_webhook_failed", "Could not record a Stripe webhook outcome", error),
+				);
+			// The task's request stays open until the outcome is written.
+			delivery.pending?.push(update);
+		},
+	};
+	return delivery;
+};
+
+/** Waits for all of a delivery's tracked work, including work added while waiting (the outcome's write). */
+export const drainDelivery = async (delivery: WebhookDelivery) => {
+	const pending = delivery.pending ?? [];
+	for (let i = 0; i < pending.length; i++) await pending[i];
 };
 
 const header = (req: Request, name: string) => {
@@ -156,7 +215,8 @@ export const recordTaskRun = (task: string) => (req: Request, res: Response, nex
 	};
 	res.on("finish", () => {
 		const processedAt = new Date();
-		const outcome = taskOutcomeFor(res.statusCode, message);
+		// A handler that answers 200 so Cloud Tasks does not retry, but whose work failed, sets res.locals.taskFailed.
+		const outcome = res.locals?.taskFailed === true ? "failed" : taskOutcomeFor(res.statusCode, message);
 		const bookingId = typeof req.body?.bookingId === "string" ? req.body.bookingId.slice(0, 64) : null;
 		TaskRunModel.create({
 			task,

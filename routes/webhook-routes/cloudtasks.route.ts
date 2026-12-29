@@ -5,7 +5,9 @@ import {
 	handleGoogleCloudTasksBookingExpired,
 	handleGoogleCloudTasksBookingNoShow,
 	handleGoogleCloudTasksEarningComplete,
+	handleGoogleCloudTasksRiskEvaluate,
 } from "../../controllers/webhook-controllers/cloudtasks.controller";
+import { handleStripeEventTask } from "../../controllers/webhook-controllers/stripe.controller";
 import { safeEqual } from "../../controllers/user-controllers/utils/token.utils";
 import { webhookLimiter } from "../../middleware/rateLimit";
 import { recordTaskRun } from "../../lib/webhookRecorder";
@@ -73,6 +75,16 @@ cloudTasksRoute.post(
 	tasksLimiter,
 	verifyHeader,
 	handleGoogleCloudTasksChatWindow,
+);
+
+// Work that used to run after a response (lib/taskQueue.ts): a verified Stripe event's handler, and a risk evaluation.
+cloudTasksRoute.post("/stripe-event", recordTaskRun("stripe-event"), tasksLimiter, verifyHeader, handleStripeEventTask);
+cloudTasksRoute.post(
+	"/risk-evaluate",
+	recordTaskRun("risk-evaluate"),
+	tasksLimiter,
+	verifyHeader,
+	handleGoogleCloudTasksRiskEvaluate,
 );
 
 export default cloudTasksRoute;

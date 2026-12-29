@@ -42,7 +42,13 @@ All hostnames are in the shared Cloudflare zone `himaiz.com`.
   policy deletes images older than a day, and the deploy pipeline deletes them right after deploying. Cloud Run keeps
   its own copy of the running image.
 - **Cloud Tasks** queue `helphive-app-queue` (`us-central1`): delayed jobs. Each task calls
-  `POST https://api.helphive.himaiz.com/webhook/google-cloud-tasks/...` with a bearer secret.
+  `POST https://api.helphive.himaiz.com/webhook/google-cloud-tasks/...` with a bearer secret. Besides delayed jobs
+  it carries work that must not run after a response (`lib/taskQueue.ts`): Cloud Run CPU is request-based, so an
+  instance gets almost no CPU between requests and such work stalls until its connections drop. A verified Stripe
+  event is recorded and queued as `stripe-event` (refund and payout events 5 s later), and the task fetches it from
+  Stripe and runs its handler; each risk evaluation is a `risk-evaluate` task, one per person per 10-second window.
+  Both fall back to running in-process when a task can't be created. All of it stays far inside the free tiers
+  (2026-12: about 7,600 requests and 45,600 vCPU-seconds a month, of 2 million and 180,000 free).
 - **Cloud Storage:** `helphive-users` (profile pictures), `helphive-provider-applications` (provider documents,
   private, opened through signed URLs), `helphive-public` (public assets), `helphive_cloudbuild` (Cloud Build's own).
 - **Secret Manager:** `helphive-secrets` (see Secrets).

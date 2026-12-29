@@ -13,7 +13,15 @@ import { sendEmail } from "../../lib/email";
 import { emitEvent } from "../../lib/events";
 import log from "../../lib/logger";
 import { refundTotals } from "../../lib/operations";
-import { beginStripeDelivery, trackWebhookWork, type WebhookDelivery } from "../../lib/webhookRecorder";
+import {
+	beginStripeDelivery,
+	drainDelivery,
+	stripeTaskDelivery,
+	trackSideWork,
+	trackWebhookWork,
+	type WebhookDelivery,
+} from "../../lib/webhookRecorder";
+import { enqueueTask, taskId, taskRetryCount } from "../../lib/taskQueue";
 import { recordChargeAssessment } from "../../lib/risk/stripeRisk";
 import { recordDisputeEvent } from "./disputes.webhook";
 
@@ -48,8 +56,17 @@ const verifyStripeEvent = (req: Request, res: Response, secret: string, name: st
 };
 
 /**
+ * Refund and payout events can arrive before this server has saved the refund or payout Stripe just created, so they
+ * are handled a few seconds later.
+ */
+export const settleDelayMs = (type: string) => (/^(refund|payout)\./.test(type) ? 5000 : 0);
+
+/**
  * Each verified event is recorded (webhookevents) with what came of it. An event id already processed is answered
  * 200 without running the handler again; every handler below was already safe to repeat, so this only saves work.
+ * The handler runs in a Cloud Tasks call (handleStripeEventTask), not after the 200: with request-based CPU, work left
+ * running after a response stalls (2026-12-03: a refund's push timed out two minutes later). Without Cloud Tasks it
+ * runs here, as before.
  */
 const dispatch = async (
 	endpoint: "platform" | "connected",
@@ -59,7 +76,81 @@ const dispatch = async (
 	const delivery = await beginStripeDelivery(endpoint, event);
 	// A redelivery only bumps the record's delivery count; its outcome stays what the first delivery recorded.
 	if (!delivery.shouldProcess) return;
-	handle(delivery);
+	const delayMs = settleDelayMs(event.type);
+	try {
+		const queued = await enqueueTask({
+			path: "stripe-event",
+			body: { endpoint, eventId: event.id, account: event.account ?? null },
+			at: new Date(Date.now() + delayMs),
+			// The name makes a task run once. A resend after a failed run must run again, and Cloud Tasks keeps a
+			// used name blocked for up to a day, so that one goes unnamed.
+			name: delivery.afterFailure ? undefined : taskId("stripe", endpoint, event.id),
+		});
+		if (queued !== "off") return;
+	} catch (error) {
+		log.warn("stripe_task_enqueue_failed", "Could not queue a Stripe event; handling it here", error);
+	}
+	const run = () => {
+		try {
+			handle(delivery);
+		} catch (error) {
+			delivery.finish("failed", { error });
+		}
+	};
+	if (delayMs) setTimeout(run, delayMs).unref?.();
+	else run();
+};
+
+const EVENT_ID = /^evt_[A-Za-z0-9]{1,250}$/;
+/** Cloud Tasks backs off from 0.1 s, doubling: 12 tries ride out about 3 minutes of Stripe being unreachable. */
+const STRIPE_FETCH_TRIES = 12;
+const ACCOUNT_ID = /^acct_[A-Za-z0-9]{1,250}$/;
+
+/**
+ * POST /webhook/google-cloud-tasks/stripe-event { endpoint, eventId, account }: fetches the recorded event from Stripe
+ * and runs its handler, answering only once the handler's work and its outcome are written. A record that cannot be
+ * read or an event Stripe does not return is retried (503, up to 12 tries); a handler's failure is recorded on the
+ * event and answered 200, as it was before (no retries).
+ */
+export const handleStripeEventTask = async (req: Request, res: Response) => {
+	const { endpoint, eventId, account } = req.body ?? {};
+	if ((endpoint !== "platform" && endpoint !== "connected") || typeof eventId !== "string" || !EVENT_ID.test(eventId))
+		return res.status(200).json({ message: "missing or malformed event" });
+	let delivery: WebhookDelivery;
+	try {
+		delivery = await stripeTaskDelivery(eventId);
+	} catch (error) {
+		log.warn(
+			"stripe_task_record_failed",
+			"Could not read a queued Stripe event's record; it will be retried",
+			error,
+		);
+		return res.status(503).json({ message: "Could not read the event's record; retrying" });
+	}
+	if (!delivery.shouldProcess) return res.status(200).json({ message: "already processed" });
+	let event: Stripe.Event;
+	try {
+		const stripeAccount = endpoint === "connected" && typeof account === "string" && ACCOUNT_ID.test(account);
+		event = await stripe.events.retrieve(eventId, stripeAccount ? { stripeAccount: account } : undefined);
+	} catch (error) {
+		if (taskRetryCount(req.headers["x-cloudtasks-taskretrycount"]) < STRIPE_FETCH_TRIES - 1) {
+			log.warn("stripe_task_fetch_failed", "Stripe did not return a queued event; it will be retried", error);
+			return res.status(503).json({ message: "Stripe did not return the event; retrying" });
+		}
+		log.error("stripe_task_fetch_failed", "Stripe did not return a queued event", error);
+		delivery.finish("failed", { error });
+		await drainDelivery(delivery);
+		res.locals.taskFailed = true;
+		return res.status(200).json({ message: "Stripe did not return the event" });
+	}
+	try {
+		if (endpoint === "connected") handleConnectedEvent(event, delivery);
+		else handlePlatformEvent(event, delivery);
+	} catch (error) {
+		delivery.finish("failed", { error });
+	}
+	await drainDelivery(delivery);
+	return res.status(200).json({ message: "Stripe event processed" });
 };
 
 export const handleStripeWebhook = async (req: Request, res: Response) => {
@@ -76,13 +167,13 @@ export const handlePlatformEvent = (event: Stripe.Event, delivery: WebhookDelive
 	switch (event.type) {
 		case "payment_intent.succeeded":
 			trackWebhookWork(delivery, updatePaymentStatus(event.data.object.id, "completed"));
-			// Stripe's risk assessment for the risk module: not awaited, never throws, no effect on the outcome.
-			void recordChargeAssessment(event.data.object, "succeeded");
+			// Stripe's risk assessment for the risk module: never throws, no effect on the outcome.
+			trackSideWork(delivery, recordChargeAssessment(event.data.object, "succeeded"));
 			break;
 		case "payment_intent.payment_failed":
 			// Recorded as an event only; the booking stays unpaid and the customer can try again, as before.
 			trackWebhookWork(delivery, recordPaymentFailed(event.data.object));
-			void recordChargeAssessment(event.data.object, "failed");
+			trackSideWork(delivery, recordChargeAssessment(event.data.object, "failed"));
 			break;
 		case "refund.updated": {
 			const refund = event.data.object;
@@ -297,15 +388,13 @@ export const handleConnectedEvent = (event: Stripe.Event, delivery: WebhookDeliv
 	}
 };
 
-const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 const updatePayoutStatus = async (
 	payoutId: string,
 	status: "paid" | "failed" | "cancelled",
 ): Promise<string | void> => {
 	try {
-		// The payout record is written just after Stripe creates the payout; give it a moment to exist.
-		await delay(5000);
+		// The payout record is written just after Stripe creates the payout: dispatch handles payout events 5 s late
+		// (settleDelayMs) so it exists.
 		// One atomic transition per status. Failed and cancelled are final, so a redelivered event can never credit
 		// the balance twice.
 		const now = new Date();
@@ -362,7 +451,7 @@ const updateRefundStatus = async (
 	status: "pending" | "succeeded" | "failed" | "cancelled",
 ): Promise<string | void> => {
 	try {
-		await delay(5000);
+		// The refund is saved just after Stripe creates it: dispatch handles refund events 5 s late (settleDelayMs).
 		if (typeof refund.id !== "string" || !refund.id) return "refund without id";
 		// The latest refund is in the top-level fields; an admin's earlier partial refunds are only in `refunds`.
 		const payment = await PaymentModel.findOne({

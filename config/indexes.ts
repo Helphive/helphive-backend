@@ -7,8 +7,10 @@
 // None of the indexes added for the admin console is unique on an existing collection, so none can fail on existing
 // data. The only unique ones are on new, empty collections (events.key, webhookevents provider+eventId).
 //
-// MONGOOSE_AUTO_INDEX=false turns this off (e.g. for a very large collection, to build in a maintenance window); then
-// run `npx ts-node scripts/create-indexes.ts --apply` to create them explicitly.
+// MONGOOSE_AUTO_INDEX=false turns this off; then scripts/create-indexes.ts --apply creates them. Production runs that
+// way: the Cloud Build "Indexes" step builds them before each deploy. At start-up the build ran in the background after
+// the instance began serving, and Cloud Run gives an instance almost no CPU between requests, so it often stalled for
+// minutes until its MongoDB connections dropped (EPIPE / ECONNRESET, "Index creation failed" for many models).
 import mongoose from "mongoose";
 import log from "../lib/logger";
 

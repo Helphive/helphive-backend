@@ -6,6 +6,9 @@ import mongoose from "mongoose";
 
 export const READY_TIMEOUT_MS = 2000;
 
+/** Set once /readyz first answers ready; until then a 503 is the startup probe asking before MongoDB connected. */
+let readyOnce = false;
+
 export const handleHealthz = (_req: Request, res: Response) => {
 	res.set("Cache-Control", "no-store").json({ status: "ok" });
 };
@@ -38,6 +41,9 @@ export const checkDatabase = async (ping: Ping = defaultPing, timeoutMs = READY_
 
 export const handleReadyz = async (_req: Request, res: Response) => {
 	const database = await checkDatabase();
+	if (database) readyOnce = true;
+	// Logged at info, not error (middleware/requestContext.ts): Cloud Run probes every second from start-up.
+	else if (!readyOnce) res.locals.startingUp = true;
 	res.set("Cache-Control", "no-store")
 		.status(database ? 200 : 503)
 		.json({ status: database ? "ready" : "unavailable", checks: { database: database ? "ok" : "unreachable" } });

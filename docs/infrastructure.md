@@ -70,9 +70,14 @@ when every changed file matches its `ignoredFiles`: `edge/**`, `**/*.md` and `do
    `npm prune --omit=dev`). `npm ci` fails if `package-lock.json` is out of date, so update the lockfile with npm 10.9
    (Node 22.12) when dependencies change.
 2. **Push** the image, tagged with the commit SHA, to Artifact Registry.
-3. **Deploy:** `gcloud run services update helphive-backend` with the new image, labelled with the commit and build,
+3. **Indexes:** runs `node /app/dist/scripts/create-indexes.js --apply` in the new image, with `helphive-secrets` as
+   `APP_SECRETS`, so every index the models declare exists before the code that needs it is deployed. It only adds
+   missing indexes; if any model fails, the build stops before Deploy. Cloud Run has `MONGOOSE_AUTO_INDEX=false`, so
+   instances never build indexes at start-up (that work ran after the instance started serving, starved of CPU between
+   requests, and kept failing with dropped connections).
+4. **Deploy:** `gcloud run services update helphive-backend` with the new image, labelled with the commit and build,
    and the `/readyz` startup probe.
-4. **Prune:** delete every image of the package, and every Cloud Run revision except the newest 5 (older ones
+5. **Prune:** delete every image of the package, and every Cloud Run revision except the newest 5 (older ones
    can't start without their image).
 
 After a deploy, poll `https://api.helphive.himaiz.com/readyz` until it answers 200 with `"database":"ok"`.
@@ -177,7 +182,7 @@ Both the API and the edge Worker follow the shared logging standard (`LOGGING.md
   `STRIPE_WEBHOOK_SECRET`.
 - **Plain Cloud Run variables** (not secret): `NODE_ENV`, `CLIENT_ATTEST_MODE`, `ORIGIN_AUTH_MODE`,
   `RECAPTCHA_SITE_KEY`, `GOOGLE_CLOUD_PROJECT`, `ONE_SIGNAL_APP_ID`, `RESEND_SEGMENT_ID`, `COMETCHAT_APP_ID`,
-  `COMETCHAT_REGION`, `ADMIN_CONSOLE_ORIGINS`, `ADMIN_ACCESS_TOKEN_TTL`. Every variable the server reads is listed,
+  `COMETCHAT_REGION`, `ADMIN_CONSOLE_ORIGINS`, `ADMIN_ACCESS_TOKEN_TTL`, `MONGOOSE_AUTO_INDEX` (`false`). Every variable the server reads is listed,
   with notes, in `.env.example`.
 - **Cloudflare:** the Worker secret `ORIGIN_AUTH` on `helphive-api-edge` (same value as in `helphive-secrets`). The
   website and admin Workers hold only public build variables.

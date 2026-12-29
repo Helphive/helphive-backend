@@ -45,7 +45,7 @@ and run the tests with `node -r ts-node/register/transpile-only --test tests/<na
 
 ### Scripts
 
-- **Dev**: `npm run dev` - Start the development server with `tsx watch`, restarting on changes.
+- **Dev**: `npm run dev` - Start the development server with `ts-node` and `node --watch`, restarting on changes.
 - **Start**: `npm start` - Compile, then run `dist/index.js`.
 - **Build**: `npm run build` - Compile TypeScript files to JavaScript.
 - **Lint**: `npm run lint` - Run ESLint to check for code issues.

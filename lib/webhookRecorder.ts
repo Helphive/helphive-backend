@@ -67,7 +67,7 @@ export const beginStripeDelivery = async (
 				$inc: { deliveries: 1 },
 			},
 			// Defaults would collide with $inc/$setOnInsert on the same paths; the insert sets what it needs.
-			{ upsert: true, new: false, setDefaultsOnInsert: false },
+			{ upsert: true, returnDocument: "before", setDefaultsOnInsert: false },
 		)
 			.lean()
 			.exec();

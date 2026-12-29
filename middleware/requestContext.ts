@@ -10,8 +10,10 @@ const projectId = () => process.env.GOOGLE_CLOUD_PROJECT || GOOGLE_CLOUD_PROJECT
  * mount path recorded by markRouteBase fills in for it there.
  */
 const routePattern = (req: Request) => {
-	const path = req.route?.path;
-	if (typeof path !== "string") return undefined;
+	const matched = req.route?.path;
+	if (typeof matched !== "string") return undefined;
+	// Express 5 names its wildcards ("/{*path}"); logs and metrics keep writing them as "*" (and the catch-all as "*").
+	const path = matched === "/{*path}" ? "*" : matched.replace("{*path}", "*");
 	// The app-level catch-all 404 ("*") can follow a router that matched nothing; never borrow that router's base.
 	if (path === "*") return "*";
 	return `${req.baseUrl || req.context?.routeBase || ""}${path}`;

@@ -106,7 +106,7 @@ export const handleListDisputes = async (req: Request, res: Response) => {
 /** GET /admin/disputes/:id (our id or Stripe's dp_ id) */
 export const handleGetDispute = async (req: Request, res: Response) => {
 	try {
-		const id = req.params.id;
+		const id = req.params.id as string;
 		const dispute: any = await DisputeModel.findOne(/^[a-f\d]{24}$/i.test(id) ? { _id: id } : { disputeId: id })
 			.maxTimeMS(DETAIL_TIME_LIMIT_MS)
 			.lean()

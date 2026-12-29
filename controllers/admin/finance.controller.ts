@@ -446,7 +446,7 @@ export const handleExplainMismatch = async (req: Request, res: Response) => {
 		const updated = await ReconciliationRunModel.findOneAndUpdate(
 			{ _id: run._id, "mismatches._id": mismatch._id },
 			{ $set: { "mismatches.$.explained": explained } },
-			{ new: true, projection: { mismatches: 1 } },
+			{ returnDocument: "after", projection: { mismatches: 1 } },
 		).exec();
 		const explainedCount = (updated?.mismatches ?? []).filter((m: any) => m.explained).length;
 		await ReconciliationRunModel.updateOne({ _id: run._id }, { $set: { "counts.explained": explainedCount } });

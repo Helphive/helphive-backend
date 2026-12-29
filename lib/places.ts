@@ -11,11 +11,7 @@
 import axios from "axios";
 
 export type PlacesErrorCode =
-	| "places_not_configured"
-	| "places_invalid_request"
-	| "places_not_found"
-	| "places_unavailable"
-	| "places_timeout";
+	"places_not_configured" | "places_invalid_request" | "places_not_found" | "places_unavailable" | "places_timeout";
 
 const STATUS: Record<PlacesErrorCode, number> = {
 	places_not_configured: 503,

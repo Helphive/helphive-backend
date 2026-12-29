@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Body, Container, Head, Heading, Html, Img, Link, Preview, Text } from "@react-email/components";
+import { Body, Container, Head, Heading, Html, Img, Link, Preview, Text } from "react-email";
 import { PUBLIC_BUCKET, CLIENT_BASE_URL } from "../config/config";
 
 interface RefundEmailProps {

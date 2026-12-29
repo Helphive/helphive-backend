@@ -201,7 +201,7 @@ bookingSchema.index({ address: 1 }, { name: "address_ci", collation: { locale: "
 bookingSchema.index({ acceptedAt: -1 }, { partialFilterExpression: { acceptedAt: { $type: "date" } } });
 bookingSchema.index({ startedAt: -1 }, { partialFilterExpression: { startedAt: { $type: "date" } } });
 
-bookingSchema.pre<Booking>("save", function (next) {
+bookingSchema.pre<Booking>("save", function () {
 	if (!this.reference && this._id) this.reference = `HH-${String(this._id).slice(-8).toUpperCase()}`;
 	const service = this.service;
 	if (service && service.id) {
@@ -213,7 +213,6 @@ bookingSchema.pre<Booking>("save", function (next) {
 			service.name = "Linen Porter";
 		}
 	}
-	next();
 });
 
 const BookingModel = mongoose.model<Booking>("Booking", bookingSchema);

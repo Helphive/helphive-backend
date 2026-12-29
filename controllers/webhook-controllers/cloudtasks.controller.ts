@@ -98,7 +98,7 @@ export const handleGoogleCloudTasksEarningComplete = async (req: Request, res: R
 		const completed = await EarningModel.findOneAndUpdate(
 			{ _id: earning._id, status: "pending" },
 			{ $set: { status: "completed", completionDate: new Date(), transferId: transfer.id } },
-			{ new: true },
+			{ returnDocument: "after" },
 		);
 		if (!completed) {
 			return res.status(200).json({ message: "Earning already processed" });
@@ -177,7 +177,7 @@ export const handleGoogleCloudTasksBookingExpired = async (req: Request, res: Re
 					cancellationReason: EXPIRED_CANCELLATION_REASON,
 				},
 			},
-			{ new: true },
+			{ returnDocument: "after" },
 		).exec();
 		if (!booking) {
 			return res.status(200).json({ message: "Booking is not pending" });
@@ -267,7 +267,7 @@ export const handleGoogleCloudTasksBookingNoShow = async (req: Request, res: Res
 		const booking = await BookingModel.findOneAndUpdate(
 			noShowTransitionFilter(existing._id, existing.providerId),
 			{ $set: { status: "cancelled", cancelledAt: now, cancellationReason: NO_SHOW_CANCELLATION_REASON } },
-			{ new: true },
+			{ returnDocument: "after" },
 		).exec();
 		if (!booking) {
 			return res.status(200).json({ message: "Booking is not pending any more" });

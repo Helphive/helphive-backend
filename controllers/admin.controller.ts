@@ -192,7 +192,7 @@ export const handleUpdateProviderAccountRequestStatus = async (req: Request, res
 					},
 				},
 			},
-			{ new: true },
+			{ returnDocument: "after" },
 		).exec();
 		if (!providerAccountRequest) {
 			return res.status(409).json({ message: "This application has already been reviewed." });

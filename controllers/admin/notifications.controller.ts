@@ -252,7 +252,7 @@ export const handleSend = async (req: Request, res: Response) => {
 				idempotencyKey: key,
 				fingerprint,
 				status: "sending",
-				segment: parsed.segment,
+				segment: parsed.segment as unknown as Record<string, unknown>,
 				channels: parsed.channels,
 				template: parsed.template,
 				templateId:
@@ -487,7 +487,7 @@ export const handleUpdateTemplate = async (req: Request, res: Response) => {
 					updatedBy: { id: req.admin!._id, email: req.admin!.email },
 				},
 			},
-			{ new: true },
+			{ returnDocument: "after" },
 		)
 			.lean()
 			.exec();
@@ -521,7 +521,7 @@ export const handleDeleteTemplate = async (req: Request, res: Response) => {
 		const t = await NotificationTemplateModel.findOneAndUpdate(
 			{ _id: req.params.id, deletedAt: null },
 			{ $set: { deletedAt: new Date() } },
-			{ new: false },
+			{ returnDocument: "before" },
 		)
 			.lean()
 			.exec();

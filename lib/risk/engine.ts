@@ -437,7 +437,7 @@ export const openOrUpdateCase = async (input: {
 				paymentIds: linked.paymentIds ?? [],
 				payoutIds: linked.payoutIds ?? [],
 			},
-			openedBy: input.openedBy,
+			openedBy: input.openedBy as { type: "rule" | "admin"; ruleKey?: string; adminId?: string },
 			history: [{ at: now, action: "opened", by: input.by, detail: { rules: input.rules } }],
 		});
 		return { riskCase, created: true };
@@ -472,7 +472,7 @@ const suspendForRule = async (userId: string, hit: RuleHit) => {
 	const before = await UserModel.findOneAndUpdate(
 		{ _id: oid(userId), suspended: { $ne: true } },
 		{ $set: set },
-		{ new: false },
+		{ returnDocument: "before" },
 	).exec();
 	if (!before) return false;
 	if (before.roles?.Provider) {

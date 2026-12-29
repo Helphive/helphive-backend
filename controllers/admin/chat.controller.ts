@@ -123,7 +123,7 @@ export const handleResolveChatReport = async (req: Request, res: Response) => {
 		const report = await ChatReportModel.findOneAndUpdate(
 			{ _id: req.params.id, status: "open" },
 			{ $set: { status, resolvedAt: new Date(), resolvedBy: req.admin!._id, resolution: reason } },
-			{ new: true },
+			{ returnDocument: "after" },
 		).exec();
 		if (!report) {
 			const exists = await ChatReportModel.exists({ _id: req.params.id });
@@ -181,7 +181,7 @@ export const handleSuspendChat = async (req: Request, res: Response) => {
 				},
 				$unset: { "sessions.$[].chatToken": 1 },
 			},
-			{ new: false },
+			{ returnDocument: "before" },
 		).exec();
 		if (!before) {
 			const exists = await UserModel.exists({ _id: req.params.id });
@@ -238,7 +238,7 @@ export const handleReinstateChat = async (req: Request, res: Response) => {
 				$set: { chatSuspended: false },
 				$unset: { chatSuspendedAt: 1, chatSuspendedBy: 1, chatSuspendedReason: 1 },
 			},
-			{ new: false },
+			{ returnDocument: "before" },
 		).exec();
 		if (!before) {
 			const exists = await UserModel.exists({ _id: req.params.id });

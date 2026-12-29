@@ -195,9 +195,7 @@ export const isFreeMailDomain = (domain: string) => {
 // --- Address rules shared by sign-up and sending ---------------------------------------------------------------------
 
 export type AddressProblem =
-	| { code: "typo_domain"; suggestion: string }
-	| { code: "impossible_gmail" }
-	| { code: "placeholder_address" };
+	{ code: "typo_domain"; suggestion: string } | { code: "impossible_gmail" } | { code: "placeholder_address" };
 
 /** Gmail's own rule: 6-30 letters and digits (dots ignored), dots only between characters, never two together. */
 export const isPossibleGmailLocal = (local: string) => {

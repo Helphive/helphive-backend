@@ -11,7 +11,7 @@
 import dotenv from "dotenv";
 import mongoose from "mongoose";
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 import EventModel from "../dal/models/event.model";
 import UserModel from "../dal/models/user.model";

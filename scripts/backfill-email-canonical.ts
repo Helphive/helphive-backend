@@ -8,7 +8,7 @@
 import dotenv from "dotenv";
 import mongoose from "mongoose";
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 import UserModel from "../dal/models/user.model";
 import { canonicalEmail } from "../lib/emailAddress";
@@ -29,7 +29,7 @@ const main = async () => {
 	}
 
 	const shared = [...groups.entries()].filter(([, members]) => members.length > 1);
-	const updates: { _id: unknown; set: Record<string, string> }[] = [];
+	const updates: { _id: mongoose.Types.ObjectId; set: Record<string, string> }[] = [];
 	for (const [canonical, members] of groups) {
 		if (members.length > 1) continue;
 		const [user] = members;

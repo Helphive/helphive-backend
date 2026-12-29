@@ -24,7 +24,7 @@ import { appLinkWebFallback, buildAssetLinks, parseAppFlavor, stripeOnboardingRe
 import { observeRequests } from "./lib/observability/runtime";
 import { assertOriginAuthConfig, originAuth } from "./lib/originAuth";
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 import authRoute from "./routes/user-routes/auth.route";
 import adminRoute from "./routes/admin.route";
@@ -76,13 +76,22 @@ const PORT = process.env.PORT || 8080;
 
 app.set("trust proxy", trustProxyHops);
 app.disable("x-powered-by");
+// The nested-object query parser of Express 4 (Express 5 defaults to "simple"), so query strings read as before.
+app.set("query parser", "extended");
 // Before everything else: requests must come through the Cloudflare Worker (lib/originAuth.ts), which also supplies
 // the visitor's IP that the rate limiters, risk rules, reCAPTCHA and logs read from req.ip. Enforcing without the
 // secret throws here, before the server listens, so Cloud Run keeps serving the previous revision.
 assertOriginAuthConfig();
 app.use(originAuth);
+// Express 5 leaves req.body undefined until a parser reads one; handlers destructure it, so start from {}.
+app.use((req, _res, next) => {
+	req.body ??= {};
+	next();
+});
 
-const server = app.listen(PORT, () => {
+const server = app.listen(PORT, (error) => {
+	// Express 5 passes listen errors (such as a port in use) here; crash as before.
+	if (error) throw error;
 	log.info("startup", `Server is running at ${SERVER_BASE_URL}`);
 });
 
@@ -178,13 +187,13 @@ app.get("/stripe-onboarding", (req: Request, res: Response) => {
 
 // https App Links into the renamed app (/app/chat/<uid>, /app/bookings/<id>). With the app installed Android opens
 // it directly; otherwise the browser lands here and goes to the same page of the web app.
-app.get("/app/*", (req: Request, res: Response, next) => {
+app.get("/app/{*path}", (req: Request, res: Response, next) => {
 	const target = appLinkWebFallback(req.path.slice("/app/".length));
 	if (!target) return next();
 	res.redirect(target);
 });
 
-app.all("*", (req: Request, res: Response) => {
+app.all("/{*path}", (req: Request, res: Response) => {
 	res.status(404);
 	if (req.accepts("json")) {
 		res.json({ error: "404 Not Found" });

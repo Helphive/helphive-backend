@@ -378,7 +378,7 @@ export const handleSetErrorStatus = async (req: Request, res: Response) => {
 					resolvedRevisionNumber: resolvedIn ? revisionNumber(resolvedIn) : null,
 				},
 			},
-			{ new: true },
+			{ returnDocument: "after" },
 		).lean();
 		if (!updated) return res.status(409).json({ message: "This error changed meanwhile. Reload it." });
 		await recordAudit(
@@ -570,7 +570,7 @@ export const handleListReleases = async (req: Request, res: Response) => {
 /** GET /observability/releases/:revision : before/after health with series and the new error groups. */
 export const handleGetRelease = async (req: Request, res: Response) => {
 	try {
-		const name = req.params.revision;
+		const name = req.params.revision as string;
 		if (!/^[A-Za-z0-9._-]{1,100}$/.test(name)) return res.status(400).json({ message: "Invalid revision." });
 		const release = await ReleaseModel.findOne({ revision: name }).lean();
 		if (!release) return res.status(404).json({ message: "Release not found." });

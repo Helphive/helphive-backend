@@ -93,7 +93,7 @@ const freshCheck = (req: Request, res: Response, next: NextFunction) =>
 	req.query.fresh === "true" ? observabilityCheckLimiter(req, res, next) : next();
 
 const revisionParam = (req: Request, res: Response, next: NextFunction) =>
-	/^[A-Za-z0-9._-]{1,100}$/.test(req.params.revision)
+	/^[A-Za-z0-9._-]{1,100}$/.test(req.params.revision as string)
 		? next()
 		: res.status(400).json({ message: "Invalid revision." });
 

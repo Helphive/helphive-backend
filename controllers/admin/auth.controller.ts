@@ -354,7 +354,7 @@ export const handleRevokeSession = async (req: Request, res: Response) => {
 	try {
 		const admin = req.admin as Admin;
 		const revoked = await revokeSessions(
-			{ _id: new mongoose.Types.ObjectId(req.params.id), adminId: admin._id },
+			{ _id: new mongoose.Types.ObjectId(req.params.id as string), adminId: admin._id },
 			"revoked_by_self",
 		);
 		if (!revoked) return res.status(404).json({ message: "Session not found." });
@@ -363,7 +363,7 @@ export const handleRevokeSession = async (req: Request, res: Response) => {
 			{
 				action: "auth.session.revoked",
 				actor: adminActor(req),
-				target: { type: "admin_session", id: req.params.id },
+				target: { type: "admin_session", id: req.params.id as string },
 			},
 			req,
 		);
@@ -401,7 +401,7 @@ export const handleChangePassword = async (req: Request, res: Response) => {
 				},
 				$inc: { tokenVersion: 1 },
 			},
-			{ new: true },
+			{ returnDocument: "after" },
 		).exec();
 		if (!updated) return res.status(401).json({ message: "Not authorized" });
 

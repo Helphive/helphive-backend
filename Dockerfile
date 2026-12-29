@@ -1,11 +1,11 @@
-FROM node:22.12.0-alpine
+FROM node:26.15.1-alpine
 
 WORKDIR /app
 
 COPY package.json package-lock.json ./
 
 # Install exactly what package-lock.json lists (fails if it is out of date with package.json). --loglevel=error: the
-# deprecation warnings of old dev tools (glob, the react-email CLI) print an author's email address into the build log.
+# deprecation warnings npm prints can carry a package author's email address into the build log.
 RUN npm ci --loglevel=error
 
 # Copy the rest of the application code

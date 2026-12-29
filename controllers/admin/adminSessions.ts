@@ -187,7 +187,7 @@ export const refreshAdminSession = async (
 					lastUserAgent: req.context?.userAgent,
 				},
 			},
-			{ new: true },
+			{ returnDocument: "after" },
 		)
 			.lean<AdminSessionDoc>()
 			.exec();

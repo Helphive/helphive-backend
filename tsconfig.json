@@ -1,13 +1,15 @@
 {
 	"compilerOptions": {
 		"target": "ESNext",
-		"module": "CommonJS",
+		"module": "NodeNext",
 		"outDir": "./dist",
 		"strict": true,
 		"esModuleInterop": true,
 		"skipLibCheck": true,
 		"jsx": "react",
-		"moduleResolution": "node"
+		"moduleResolution": "NodeNext",
+		"rootDir": ".",
+		"types": ["node"]
 	},
 	"include": ["**/*"],
 	"exclude": ["node_modules", "edge"]

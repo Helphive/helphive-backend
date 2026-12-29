@@ -1,7 +1,7 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
 
 interface IPayout extends Document {
-	userId: Schema.Types.ObjectId;
+	userId: mongoose.Types.ObjectId;
 	amount: number;
 	currency: string;
 	payoutId: string;
@@ -9,9 +9,9 @@ interface IPayout extends Document {
 	destinationAccount: string;
 	destinationDetails: {
 		type: string; // "bank_account" or "card"
-		last4?: string;
-		country?: string;
-		currency?: string;
+		last4?: string | null;
+		country?: string | null;
+		currency?: string | null;
 	};
 	/** When Stripe reported it paid, or failed/cancelled (absent on older payouts). */
 	paidAt?: Date | null;

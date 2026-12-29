@@ -244,6 +244,7 @@ export const handleReplayWebhook = async (req: Request, res: Response) => {
 		try {
 			event = await stripe.events.retrieve(
 				record.eventId,
+				undefined,
 				record.endpoint === "connected" && record.account ? { stripeAccount: record.account } : undefined,
 			);
 		} catch (error: any) {
@@ -575,7 +576,7 @@ const alertAction = (to: "acknowledged" | "resolved") => async (req: Request, re
 							},
 				$push: { history: { at: now, status: to, by: by.email, note } },
 			},
-			{ new: true },
+			{ returnDocument: "after" },
 		).lean();
 		if (!updated) return res.status(409).json({ message: "This alert changed meanwhile. Reload it." });
 		const action: AuditAction =
@@ -751,7 +752,7 @@ export const handleUpdateRule = async (req: Request, res: Response) => {
 					updatedBy: { id: String(req.admin!._id), email: req.admin!.email },
 				},
 			},
-			{ new: true },
+			{ returnDocument: "after" },
 		).lean();
 		if (!updated) return res.status(409).json({ message: "This rule changed meanwhile. Reload it." });
 		await recordAudit(
@@ -786,7 +787,7 @@ export const handleDeleteRule = async (req: Request, res: Response) => {
 					updatedBy: { id: String(req.admin!._id), email: req.admin!.email },
 				},
 			},
-			{ new: false },
+			{ returnDocument: "before" },
 		).lean();
 		if (!rule) return res.status(404).json({ message: "Alert rule not found." });
 		await AlertModel.updateMany(

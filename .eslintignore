@@ -1,9 +1,0 @@
-node_modules
-views/*
-build.mjs
-.env
-logs/*
-dist/*
-helphive-gcloud.json
-package-lock.json
-yarn.lock

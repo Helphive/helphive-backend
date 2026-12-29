@@ -97,7 +97,7 @@ const saveAvailability = async (email: string, update: AvailabilityUpdate) => {
 	const previous = await UserModel.findOneAndUpdate(
 		{ email },
 		{ $set: set },
-		{ runValidators: true, new: false, projection: { _id: 1, isProviderAvailable: 1 } },
+		{ runValidators: true, returnDocument: "before", projection: { _id: 1, isProviderAvailable: 1 } },
 	).exec();
 	if (previous && previous.isProviderAvailable !== update.isProviderAvailable) {
 		recordAvailabilityChange(previous._id, update.isProviderAvailable, "websocket", update.selectedJobs);
@@ -111,7 +111,7 @@ const markOffline = async (email: string, closeCode: number | null) => {
 		const previous = await UserModel.findOneAndUpdate(
 			{ email },
 			{ $set: { isProviderAvailable: false } },
-			{ new: false, projection: { _id: 1, isProviderAvailable: 1 } },
+			{ returnDocument: "before", projection: { _id: 1, isProviderAvailable: 1 } },
 		).exec();
 		if (previous?.isProviderAvailable) {
 			recordAvailabilityChange(previous._id, false, "disconnect", undefined, closeCode);

@@ -3,7 +3,7 @@
 import crypto from "crypto";
 import { Request, Response } from "express";
 import bcrypt from "bcrypt";
-import mongoose from "mongoose";
+import mongoose, { type QueryFilter } from "mongoose";
 import AdminModel, { type Admin } from "../../dal/models/admin.model";
 import { ADMIN_TEMP_PASSWORD_TTL_MS } from "../../config/adminAuth";
 import { effectiveRole, legacyFlagsFor, ROLE_LABELS, type AdminRole } from "../../config/adminPermissions";
@@ -15,7 +15,7 @@ import { ADMIN_BCRYPT_ROUNDS } from "./auth.controller";
 import { signOutEverywhere } from "./adminSessions";
 
 /** Mongo filter for admins who are active super admins (role field, or the legacy flag on role-less documents). */
-export const ACTIVE_SUPER_ADMIN_FILTER = {
+export const ACTIVE_SUPER_ADMIN_FILTER: QueryFilter<Admin> = {
 	disabled: { $ne: true },
 	$and: [
 		{ $or: [{ "roles.admin": true }, { "roles.superAdmin": true }] },
@@ -109,7 +109,7 @@ const findTarget = (id: string) => AdminModel.findById(id).exec();
 /** GET /admin/admins/:id */
 export const handleGetAdmin = async (req: Request, res: Response) => {
 	try {
-		const admin = await findTarget(req.params.id);
+		const admin = await findTarget(req.params.id as string);
 		if (!admin) return res.status(404).json({ message: "Admin not found." });
 		res.json({ admin: publicAdmin(admin) });
 	} catch (error) {
@@ -193,7 +193,7 @@ const notSelf = (req: Request, res: Response) => {
 export const handleChangeAdminRole = async (req: Request, res: Response) => {
 	try {
 		if (!notSelf(req, res)) return;
-		const target = await findTarget(req.params.id);
+		const target = await findTarget(req.params.id as string);
 		if (!target) return res.status(404).json({ message: "Admin not found." });
 		const role = req.body.role as AdminRole;
 		const before = effectiveRole(target);
@@ -204,7 +204,7 @@ export const handleChangeAdminRole = async (req: Request, res: Response) => {
 		const updated = await AdminModel.findOneAndUpdate(
 			{ _id: target._id },
 			{ $set: { role, roles: legacyFlagsFor(role), updatedAt: new Date() } },
-			{ new: true },
+			{ returnDocument: "after" },
 		).exec();
 		// Two super admins demoting each other at once could both pass the check above; undo if none is left.
 		if (
@@ -240,7 +240,7 @@ export const handleChangeAdminRole = async (req: Request, res: Response) => {
 export const handleDisableAdmin = async (req: Request, res: Response) => {
 	try {
 		if (!notSelf(req, res)) return;
-		const target = await findTarget(req.params.id);
+		const target = await findTarget(req.params.id as string);
 		if (!target) return res.status(404).json({ message: "Admin not found." });
 		if (target.disabled) return res.json({ admin: publicAdmin(target) });
 		if (wouldRemoveLastSuperAdmin(target, { disable: true }, await othersActiveSuperAdmins(target._id))) {
@@ -270,7 +270,7 @@ export const handleDisableAdmin = async (req: Request, res: Response) => {
 			},
 			req,
 		);
-		res.json({ admin: publicAdmin(await findTarget(req.params.id)) });
+		res.json({ admin: publicAdmin(await findTarget(req.params.id as string)) });
 	} catch (error) {
 		log.error("disabling_admin_failed", "Error disabling admin", error);
 		res.status(500).json({ message: "Internal server error" });
@@ -280,13 +280,13 @@ export const handleDisableAdmin = async (req: Request, res: Response) => {
 /** POST /admin/admins/:id/enable { reason? } */
 export const handleEnableAdmin = async (req: Request, res: Response) => {
 	try {
-		const target = await findTarget(req.params.id);
+		const target = await findTarget(req.params.id as string);
 		if (!target) return res.status(404).json({ message: "Admin not found." });
 		if (!target.disabled) return res.json({ admin: publicAdmin(target) });
 		const updated = await AdminModel.findOneAndUpdate(
 			{ _id: target._id },
 			{ $set: { disabled: false, disabledAt: null, updatedAt: new Date() } },
-			{ new: true },
+			{ returnDocument: "after" },
 		).exec();
 		await recordAudit(
 			{
@@ -309,7 +309,7 @@ export const handleEnableAdmin = async (req: Request, res: Response) => {
 /** POST /admin/admins/:id/sign-out { reason? }: ends every session and token of that admin. */
 export const handleForceSignOut = async (req: Request, res: Response) => {
 	try {
-		const target = await findTarget(req.params.id);
+		const target = await findTarget(req.params.id as string);
 		if (!target) return res.status(404).json({ message: "Admin not found." });
 		const sessions = await signOutEverywhere(target._id, "forced_sign_out");
 		await recordAudit(
@@ -336,7 +336,7 @@ export const handleForceSignOut = async (req: Request, res: Response) => {
 export const handleResetAdminMfa = async (req: Request, res: Response) => {
 	try {
 		if (!notSelf(req, res)) return;
-		const target = await findTarget(req.params.id);
+		const target = await findTarget(req.params.id as string);
 		if (!target) return res.status(404).json({ message: "Admin not found." });
 		const wasEnabled = !!target.mfa?.enabled;
 		await AdminModel.updateOne(
@@ -364,7 +364,7 @@ export const handleResetAdminMfa = async (req: Request, res: Response) => {
 			},
 			req,
 		);
-		res.json({ admin: publicAdmin(await findTarget(req.params.id)) });
+		res.json({ admin: publicAdmin(await findTarget(req.params.id as string)) });
 	} catch (error) {
 		log.error("admin_two_step_reset_failed", "Error resetting admin two-step sign-in", error);
 		res.status(500).json({ message: "Internal server error" });

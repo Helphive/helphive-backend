@@ -99,7 +99,7 @@ export const handleUpdateSetting = async (req: Request, res: Response) => {
 			? await PlatformSettingModel.findOneAndUpdate(
 					{ key, version },
 					{ $set: { value: result.value, version: version + 1, updatedBy: by } },
-					{ new: true },
+					{ returnDocument: "after" },
 				).exec()
 			: await PlatformSettingModel.create({ key, value: result.value, version: 1, updatedBy: by }).catch(
 					(error: any) => {

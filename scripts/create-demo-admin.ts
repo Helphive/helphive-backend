@@ -14,7 +14,7 @@ import bcrypt from "bcrypt";
 import dotenv from "dotenv";
 import mongoose from "mongoose";
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 import AdminModel from "../dal/models/admin.model";
 import AdminSessionModel from "../dal/models/adminSession.model";

@@ -12,7 +12,7 @@
 import dotenv from "dotenv";
 import mongoose from "mongoose";
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 import BookingModel from "../dal/models/booking.model";
 import UserModel from "../dal/models/user.model";
@@ -39,7 +39,9 @@ const main = async () => {
 	const now = new Date();
 
 	// Every pair that ever shared a booking with a provider on it.
-	const pairs = await BookingModel.aggregate<{ _id: { customerId: unknown; providerId: unknown } }>([
+	const pairs = await BookingModel.aggregate<{
+		_id: { customerId: mongoose.Types.ObjectId; providerId: mongoose.Types.ObjectId };
+	}>([
 		{ $match: { providerId: { $ne: null } } },
 		{ $group: { _id: { customerId: "$userId", providerId: "$providerId" } } },
 	]);

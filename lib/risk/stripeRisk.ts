@@ -66,7 +66,7 @@ export const recordChargeAssessment = async (intent: Stripe.PaymentIntent, statu
 			{ upsert: true },
 		).exec();
 		if (booking?.userId) {
-			const { scheduleEvaluation } = await import("./engine");
+			const { scheduleEvaluation } = await import("./engine.js");
 			await scheduleEvaluation([String(booking.userId)], { type: `charge.${status}` });
 		}
 	} catch (error) {

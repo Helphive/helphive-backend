@@ -62,7 +62,8 @@ All hostnames are in the shared Cloudflare zone `himaiz.com`.
 - `.github/workflows/lint.yml` runs on every pull request: `npm install`, `eslint --fix`, `prettier --write`, then it
   commits and pushes any fixes to the PR branch. It does not fail on type errors and does not run tests.
 - Run the tests locally before pushing, one file at a time:
-  `node -r ts-node/register/transpile-only --test tests/<name>.test.ts`. `npx tsc --noEmit` type-checks.
+  `node -r ts-node/register/transpile-only --test tests/<name>.test.ts`. `npx tsc --noEmit` type-checks (TypeScript 7;
+  ESLint and ts-node use the TypeScript 6 API, installed as `typescript` through `@typescript/typescript6`).
 - A husky pre-commit hook runs lint-staged (Prettier and ESLint on staged files).
 
 ## CD
@@ -72,9 +73,9 @@ All hostnames are in the shared Cloudflare zone `himaiz.com`.
 The Cloud Build trigger `helphive-backend-gcloud-continous-deployment` (global) runs on every push to `main`, except
 when every changed file matches its `ignoredFiles`: `edge/**`, `**/*.md` and `docs/**`. Its inline build config:
 
-1. **Build:** `docker build --no-cache` with the `Dockerfile` (`node:22.12.0-alpine`, `npm ci`, `npm run build`, then
-   `npm prune --omit=dev`). `npm ci` fails if `package-lock.json` is out of date, so update the lockfile with npm 10.9
-   (Node 22.12) when dependencies change.
+1. **Build:** `docker build --no-cache` with the `Dockerfile` (`node:26.15.1-alpine`, `npm ci`, `npm run build`, then
+   `npm prune --omit=dev`). `npm ci` fails if `package-lock.json` is out of date, so update the lockfile with npm 11.21
+   (Node 26.15) when dependencies change.
 2. **Push** the image, tagged with the commit SHA, to Artifact Registry.
 3. **Indexes:** runs `node /app/dist/scripts/create-indexes.js --apply` in the new image, with `helphive-secrets` as
    `APP_SECRETS`, so every index the models declare exists before the code that needs it is deployed. It only adds

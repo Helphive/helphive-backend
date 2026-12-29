@@ -12,8 +12,7 @@ const accessTokenKey = () => process.env.ACCESS_TOKEN_SECRET || "";
 type UserDoc = InstanceType<typeof UserModel>;
 
 export type AccessTokenResult =
-	| { ok: true; user: UserDoc; email: string; sessionId: string }
-	| { ok: false; reason: "invalid" | "inactive" };
+	{ ok: true; user: UserDoc; email: string; sessionId: string } | { ok: false; reason: "invalid" | "inactive" };
 
 /**
  * The single check behind every user-authenticated request and the provider websocket: a valid HS256 access token

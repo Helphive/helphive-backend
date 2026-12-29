@@ -301,7 +301,7 @@ export const handleApproveStartJobRequest = async (req: Request, res: Response) 
 		const started = await BookingModel.findOneAndUpdate(
 			{ _id: booking._id, status: "pending", userApprovalRequested: true, providerId: booking.providerId },
 			{ $set: { status: "in progress", startedAt } },
-			{ new: true },
+			{ returnDocument: "after" },
 		).exec();
 		if (!started) {
 			return res.status(404).json({ message: "Booking not found or not pending." });

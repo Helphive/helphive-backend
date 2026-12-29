@@ -62,7 +62,8 @@ export const sendNotification = async (data: any) => {
 		// A failed push must not stop the caller from storing the in-app notification. Never log the payload.
 		log.error("sending_notification_failed", "Error sending notification", {
 			status: error?.response?.status ?? null,
-			code: error?.code ?? null,
+			// Not "code": the logger redacts that key (one-time codes), which hid ECONNABORTED and the like.
+			errorCode: typeof error?.code === "string" ? error.code.slice(0, 40) : null,
 		});
 		return null;
 	}

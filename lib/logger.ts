@@ -139,14 +139,25 @@ export interface RequestLogInput {
 	path: string;
 	status: number;
 	latencyMs: number;
+	/** A probe refused while the instance is still starting (database not yet reachable): logged at info. */
+	startingUp?: boolean;
 }
 
 /** Cloud Run's probes; logged at debug like CORS preflights. */
 export const PROBE_PATHS: ReadonlySet<string> = new Set(["/healthz", "/livez", "/readyz"]);
 
-/** Request lines: every 5xx at error, probes and preflights at debug, everything else at info. */
-export const requestSeverity = (input: Pick<RequestLogInput, "method" | "path" | "status">): Severity =>
-	input.status >= 500 ? "ERROR" : input.method === "OPTIONS" || PROBE_PATHS.has(input.path) ? "DEBUG" : "INFO";
+/**
+ * Request lines: every 5xx at error (except a probe refused while starting up, at info), probes and preflights at
+ * debug, everything else at info.
+ */
+export const requestSeverity = (input: Pick<RequestLogInput, "method" | "path" | "status" | "startingUp">): Severity =>
+	input.status >= 500
+		? input.startingUp && PROBE_PATHS.has(input.path)
+			? "INFO"
+			: "ERROR"
+		: input.method === "OPTIONS" || PROBE_PATHS.has(input.path)
+			? "DEBUG"
+			: "INFO";
 
 /**
  * Route for a request no route handled: rejected by middleware before routing (client pass, sign-in, rate limit) or

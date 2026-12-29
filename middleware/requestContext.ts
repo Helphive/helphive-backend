@@ -63,6 +63,7 @@ export const requestContext = (req: Request, res: Response, next: NextFunction) 
 					path: fullPath(req.originalUrl ?? req.path),
 					status: res.statusCode,
 					latencyMs: Number(process.hrtime.bigint() - started) / 1e6,
+					startingUp: res.locals?.startingUp === true,
 				},
 				context,
 			),

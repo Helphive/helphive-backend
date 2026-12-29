@@ -337,3 +337,9 @@ test("durations from the environment", () => {
 	assert.equal(parseDuration("-5m"), null);
 	assert.equal(parseDuration("eight hours"), null);
 });
+
+test("a probe refused while starting up is info; a probe refused after that, and any other 5xx, stay errors", () => {
+	assert.equal(requestSeverity({ method: "GET", path: "/readyz", status: 503, startingUp: true }), "INFO");
+	assert.equal(requestSeverity({ method: "GET", path: "/readyz", status: 503 }), "ERROR");
+	assert.equal(requestSeverity({ method: "GET", path: "/auth/login", status: 503, startingUp: true }), "ERROR");
+});
